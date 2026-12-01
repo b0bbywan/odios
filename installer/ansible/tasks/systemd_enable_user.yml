@@ -20,6 +20,16 @@
   become_user: "{{ target_user }}"
   when: install_mode == "live"
 
+- name: Create wants directory - image build
+  ansible.builtin.file:
+    path: "/home/{{ target_user }}/.config/systemd/user/{{ wanted_by | default('default.target') }}.wants"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: '0755'
+  become: true
+  when: install_mode == "image"
+
 - name: Enable user service - image build
   ansible.builtin.file:
     src: "{{ service_unit_path | default('/usr/lib/systemd/user/' + service_name) }}"
