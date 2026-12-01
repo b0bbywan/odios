@@ -383,6 +383,8 @@ jobs:
           #                   sudo-based odio-upgrade.service — what exercises
           #                   the cleanup and the switch to the %odioctl group
           #   - 2026.9.0b1  : first odioctl release → odioctl-to-odioctl upgrade
+          #   - pr-121      : pipewire variant, first build whose image-mode
+          #                   pipewire install works
           # `upgrade-from-image-fetch` curls the last published odio_upgrade.py
           # (2026.7.0rc2), applies the target with it, then re-applies through
           # the odioctl that upgrade installed — the real migration path off the
@@ -499,6 +501,14 @@ jobs:
             arch: amd64
             baseline_tag: "2026.9.0b1"
             test_action: upgrade-from-image-enable-qbzd
+          # PipeWire baseline still carrying the pipewire-pulse.conf (tcp:4713)
+          # dropped in 2026.12.0rc1.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "pr-121"
+            baseline_variant: "-pipewire"
+            test_action: upgrade-from-image-pipewire
     steps:
       - uses: actions/checkout@v7
 
