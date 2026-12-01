@@ -4,10 +4,12 @@
 # SD-card image source — img-to-docker.sh doesn't apply — so we layer onto
 # the clean Dockerfile.test base instead.
 #
-# Usage: build-baseline-amd64.sh [--no-mpd-stack] <baseline-tag>
+# Usage: build-baseline-amd64.sh [--no-mpd-stack] [--pipewire] <baseline-tag>
 #   <baseline-tag>     e.g. 2026.4.2b1
 #   --no-mpd-stack     install without mpd / mpd-discplayer / upmpdcli;
 #                      pushes as test-baseline:<tag>-amd64-no-mpd-stack
+#   --pipewire         install with AUDIOSERVER=pipewire (2026.12.0rc1 onward);
+#                      pushes as test-baseline:<tag>-amd64-pipewire
 #
 # Env:
 #   GITHUB_REPOSITORY  owner/repo (auto-detected from git remote if unset)
@@ -15,15 +17,17 @@
 set -euo pipefail
 
 NO_MPD_STACK=false
+PIPEWIRE=false
 while [[ "${1:-}" == --* ]]; do
     case "$1" in
         --no-mpd-stack) NO_MPD_STACK=true ;;
+        --pipewire) PIPEWIRE=true ;;
         *) echo "unknown flag: $1" >&2; exit 2 ;;
     esac
     shift
 done
 
-TAG="${1:?usage: build-baseline-amd64.sh [--no-mpd-stack] <baseline-tag>}"
+TAG="${1:?usage: build-baseline-amd64.sh [--no-mpd-stack] [--pipewire] <baseline-tag>}"
 
 REPO="${GITHUB_REPOSITORY:-}"
 if [[ -z "${REPO}" ]]; then
@@ -37,6 +41,10 @@ INSTALL_EXTRA_ENV=()
 if "${NO_MPD_STACK}"; then
     VARIANT_SUFFIX="-no-mpd-stack"
     INSTALL_EXTRA_ENV=(INSTALL_MPD=N INSTALL_MPD_DISCPLAYER=N INSTALL_UPMPDCLI=N INSTALL_BRANDING=Y INSTALL_SPOTIFYD=Y)
+fi
+if "${PIPEWIRE}"; then
+    VARIANT_SUFFIX+="-pipewire"
+    INSTALL_EXTRA_ENV+=(AUDIOSERVER=pipewire)
 fi
 
 IMAGE_REF="ghcr.io/${REPO}/test-baseline:${TAG}-amd64${VARIANT_SUFFIX}"
