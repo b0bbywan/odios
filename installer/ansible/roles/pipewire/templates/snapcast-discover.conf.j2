@@ -1,5 +1,6 @@
 context.modules = [
 {   name = libpipewire-module-snapcast-discover
+    flags = [ ifexists ]
     args = {
         stream.rules = [
             {   matches = [
