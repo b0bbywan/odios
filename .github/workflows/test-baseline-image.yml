@@ -30,6 +30,7 @@ on:
         options:
           - default
           - no-mpd-stack
+          - pipewire
 
 permissions:
   contents: read
@@ -62,6 +63,7 @@ jobs:
           case "${{ inputs.variant }}" in
             default)      args=() ;;
             no-mpd-stack) args=(--no-mpd-stack) ;;
+            pipewire)     args=(--pipewire) ;;
             *)            echo "unknown variant: ${{ inputs.variant }}" >&2; exit 2 ;;
           esac
           ./scripts/build-baseline-amd64.sh "${args[@]}" "${{ inputs.baseline_tag }}"
