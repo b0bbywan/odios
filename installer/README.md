@@ -383,6 +383,7 @@ The matrix exercises four paths against several baseline tags:
 - **`upgrade-from-image-odioctl`**: runs the baseline's own `/usr/bin/odioctl upgrade apply` (odioctl baselines, 2026.9.0b1 onward).
 - **`upgrade-from-image-systemctl`**: `systemctl --user start odio-upgrade.service` (real-release path). On odioctl baselines the target is pinned with `ODIOCTL_ODIOS_VERSION` in `/etc/default/odioctl`; older baselines follow `odio.love/manifest.json` and skip until it names the target.
 - **`upgrade-from-image-enable-qbzd`**: upgrades to the target with the baseline's odioctl, then `odioctl components enable qbzd`, `upgrade check` and `upgrade apply`. Asserts that `qbzd.service` lands in odio-api's `config.yaml`: the apply that installs a component must also re-run `odio_api`, even when every role is already at the target.
+- **`upgrade-from-image-pipewire`**: upgrades a PipeWire baseline with its own odioctl. Asserts that the `pipewire-pulse.conf` odios used to deploy is gone.
 - **`upgrade-from-image-fetch-as-other-user`** — same as `fetch`, but invoked by a non-`target_user` sudoer (member of `users` + `odio`). Validates that the group permissions on `/var/lib/odio/state.json` actually let a second admin trigger the upgrade.
 
 Baseline tags + runners are listed inline in `release.yml`'s matrix (no repo variable). Each entry consumes `ghcr.io/b0bbywan/odios/test-baseline:<TAG>-<arch>`.
@@ -409,6 +410,10 @@ docker login ghcr.io -u <your-github-user>
 # test-baseline:<TAG>-amd64-no-mpd-stack (used by the matrix to exercise
 # smart-upgrade against a state.roles that legitimately omits those):
 ./scripts/build-baseline-amd64.sh --no-mpd-stack 2026.4.2b1
+
+# variant with AUDIOSERVER=pipewire (pr-121, then 2026.12.0rc1 onward), pushed as
+# test-baseline:<TAG>-amd64-pipewire:
+./scripts/build-baseline-amd64.sh --pipewire pr-121
 ```
 
 Runs `install.sh` in image mode inside a clean test container, then `docker commit` + push as `test-baseline:<TAG>-amd64[-<variant>]`. Used by the native amd64 entries in the matrix (the only path that needs a real systemd-logind quickly enough — qemu-arm64 emulation is too slow for that handshake).
