@@ -55,7 +55,7 @@ ask_config() {
 
     local pipewire_installed=false
     if [[ "$AUDIOSERVER" == "pulseaudio" ]]; then
-        dpkg -l pipewire 2>/dev/null | grep -q '^ii' && pipewire_installed=true
+        grep -q '^ii' < <(dpkg -l pipewire 2>/dev/null) && pipewire_installed=true
     fi
 
     if $pipewire_installed; then

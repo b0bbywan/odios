@@ -80,7 +80,7 @@ mkdir -p "${STAGING}/licenses"
 cp licences/ANSIBLE-LICENSE-GPLv3 "${STAGING}/licenses/ANSIBLE-LICENSE-GPLv3"
 cp LICENSE "${STAGING}/licenses/ODIOS-LICENSE-BSD2"
 
-cp -r installer/ansible "${STAGING}/ansible"
+cp -R installer/ansible "${STAGING}/ansible"
 find "${STAGING}/ansible" -depth -type d -name '__pycache__' -exec rm -rf {} +
 if [[ -n "${GNU_EMAIL:-}" ]]; then
     echo "mpd_discplayer_gnu_email: \"${GNU_EMAIL}\"" \
