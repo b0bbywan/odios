@@ -29,7 +29,7 @@ fi
 
 # ─── Unblock bluetooth ──────────────────────────────────────────────────────
 
-if command -v rfkill &>/dev/null && rfkill list bluetooth | grep -q "Soft blocked: yes"; then
+if command -v rfkill &>/dev/null && grep -q "Soft blocked: yes" < <(rfkill list bluetooth); then
     echo "odios-firstboot: unblocking bluetooth..."
     rfkill unblock bluetooth
     RESTART_BLUETOOTH=true

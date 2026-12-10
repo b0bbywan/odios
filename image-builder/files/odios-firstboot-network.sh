@@ -25,8 +25,7 @@ else
     # the ansible-side guard in roles/odio_api/tasks/main.yml), keep only the
     # first match (-m1) so multiple snapcast servers can't produce a multi-line
     # value that would later corrupt the YAML edit.
-    snapweb_url=$(printf '%s\n' "$discover_output" \
-        | grep -m1 -oE '^snapweb:[[:space:]]*[^[:space:]]+' \
+    snapweb_url=$(grep -m1 -oE '^snapweb:[[:space:]]*[^[:space:]]+' <<<"$discover_output" \
         | sed -E 's/^snapweb:[[:space:]]*//' || true)
     if [[ -z "$snapweb_url" ]]; then
         echo "odios-firstboot-network: no snapweb URL discovered, output was:"
