@@ -431,7 +431,7 @@ sudo apt install python3-cryptography
 ### Services not starting
 
 ```bash
-journalctl --user -u pulseaudio -u mpd -f
+journalctl --user-unit pulseaudio --user-unit mpd -f
 
 systemctl --user restart pulseaudio mpd
 ```

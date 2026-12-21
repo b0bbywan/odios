@@ -1,0 +1,55 @@
+name: Bug report
+description: Something is broken and you can reproduce it
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are reserved for reproducible bugs. Ideas go to [Ideas](https://github.com/b0bbywan/odios/discussions/new?category=ideas), questions to [Q&A](https://github.com/b0bbywan/odios/discussions/new?category=q-a).
+  - type: checkboxes
+    attributes:
+      label: Before submitting
+      options:
+        - label: This is a reproducible bug, not a feature request or a question
+          required: true
+        - label: I searched the existing issues and discussions
+          required: true
+  - type: textarea
+    id: state
+    attributes:
+      label: odios version and state
+      description: Output of `odioctl state show`. If it fails or the install did not complete, give the version you installed.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware and OS
+      placeholder: Raspberry Pi 4, HiFiBerry DAC+, odio image or Debian 13
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: For a service, `journalctl -b --user-unit <service>`. For an install or upgrade, its full output. Remove any credentials.
+      render: shell
+    validations:
+      required: true
