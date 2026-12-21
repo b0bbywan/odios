@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature request or idea
+    url: https://github.com/b0bbywan/odios/discussions/new?category=ideas
+    about: Features are discussed in Discussions, for every odio project. Feature requests opened as issues are converted.
+  - name: Question or help
+    url: https://github.com/b0bbywan/odios/discussions/new?category=q-a
+    about: Setup help, or not sure it is a bug? Start here.
