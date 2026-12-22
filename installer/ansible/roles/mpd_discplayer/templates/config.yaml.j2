@@ -10,6 +10,10 @@ AudioBackend: "none"
 MPDLibraryFolder: "{{ mpd_music_directory }}"
 MountConfig: "mpd"
 
+API:
+  Enabled: true
+  Socket: "{{ mpd_discplayer_socket_path }}"
+
 {% if mpd_discplayer_gnu_email | default('') %}
 gnuHelloEmail: "{{ mpd_discplayer_gnu_email }}"
 gnuDbUrl: "https://gnudb.gnudb.org"
