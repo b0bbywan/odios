@@ -21,6 +21,7 @@ mpd_mympd_http_port: "8080"
 # Standard MPD user socket (matches the packaged mpd.socket unit's
 # ListenStream=%t/mpd/socket); consumed by mpd2mpris and mpd_discplayer.
 mpd_socket_path: "/run/user/{{ target_user_uid }}/mpd/socket"
+mpd_discplayer_socket_path: "/run/user/{{ target_user_uid }}/mpd-discplayer.sock"
 
 # Core components (default: enabled)
 install_audioserver: true
