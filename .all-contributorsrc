@@ -467,6 +467,91 @@
           "url": "https://github.com/b0bbywan/odios/issues/105"
         }
       ]
+    },
+    {
+      "login": "pacwoodson",
+      "name": "Pacien B",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1371207?v=4",
+      "profile": "https://opac.me",
+      "contributions": [
+        {
+          "type": "bug",
+          "url": "https://github.com/b0bbywan/go-odio-api/pull/161"
+        },
+        {
+          "type": "code",
+          "url": "https://github.com/b0bbywan/go-odio-api/pull/161"
+        }
+      ]
+    },
+    {
+      "login": "inattendu",
+      "name": "PiB",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1346143?v=4",
+      "profile": "https://github.com/inattendu",
+      "contributions": [
+        {
+          "type": "platform",
+          "url": "https://github.com/inattendu/odios-arch"
+        }
+      ]
+    },
+    {
+      "login": "n33miaz",
+      "name": "Neemias Cormino Manso",
+      "avatar_url": "https://avatars.githubusercontent.com/u/130704790?v=4",
+      "profile": "https://github.com/n33miaz",
+      "contributions": [
+        {
+          "type": "question",
+          "url": "https://github.com/b0bbywan/odios/discussions/122"
+        }
+      ]
+    },
+    {
+      "login": "ksrvpvl",
+      "name": "ksrvpvl",
+      "avatar_url": "https://avatars.githubusercontent.com/u/79405117?v=4",
+      "profile": "https://github.com/ksrvpvl",
+      "contributions": [
+        {
+          "type": "ideas",
+          "url": "https://github.com/b0bbywan/odios/discussions?discussions_q=author%3Aksrvpvl"
+        }
+      ]
+    },
+    {
+      "login": "x74lz",
+      "name": "Willy.D",
+      "avatar_url": "https://avatars.githubusercontent.com/u/171424319?v=4",
+      "profile": "https://github.com/x74lz",
+      "contributions": [
+        {
+          "type": "example",
+          "url": "https://github.com/b0bbywan/odios/discussions/122"
+        }
+      ]
+    },
+    {
+      "login": "Meilenstein",
+      "name": "Meilenstein",
+      "avatar_url": "https://avatars.githubusercontent.com/u/9613441?v=4",
+      "profile": "https://github.com/Meilenstein",
+      "contributions": [
+        {
+          "type": "example",
+          "url": "https://github.com/b0bbywan/odios/discussions/35"
+        }
+      ]
+    },
+    {
+      "login": "srinath",
+      "name": "Srinath B",
+      "avatar_url": "https://avatars.githubusercontent.com/u/10137?v=4",
+      "profile": "",
+      "contributions": [
+        "example"
+      ]
     }
   ],
   "contributorsPerLine": 7,

@@ -11,7 +11,7 @@
     <a href="https://github.com/b0bbywan/odios/actions/workflows/release.yml"><img src="https://github.com/b0bbywan/odios/actions/workflows/release.yml/badge.svg" alt="Build" /></a>
     <a href="https://github.com/sponsors/b0bbywan"><img src="https://img.shields.io/github/sponsors/b0bbywan?label=Sponsor&logo=GitHub" alt="GitHub Sponsors" /></a>
     <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-    <a href="#contributors-"><img src="https://img.shields.io/badge/all_contributors-26-orange.svg?style=flat-square" alt="All Contributors" /></a>
+    <a href="#contributors-"><img src="https://img.shields.io/badge/all_contributors-33-orange.svg?style=flat-square" alt="All Contributors" /></a>
     <!-- ALL-CONTRIBUTORS-BADGE:END -->
   </p>
   <p align="center">
@@ -295,6 +295,15 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/rp1231"><img src="https://avatars.githubusercontent.com/u/47380919?v=4?s=100" width="100px;" alt="rp1231"/><br /><sub><b>rp1231</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/issues/94" title="Ideas, Planning, & Feedback">🤔</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/pottah"><img src="https://avatars.githubusercontent.com/u/45651700?v=4?s=100" width="100px;" alt="potter"/><br /><sub><b>potter</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/pull/111" title="Bug reports">🐛</a> <a href="https://github.com/b0bbywan/odios/pull/111" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/afuessl"><img src="https://avatars.githubusercontent.com/u/182667799?v=4?s=100" width="100px;" alt="a.fuessl"/><br /><sub><b>a.fuessl</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/issues/105" title="Bug reports">🐛</a> <a href="https://github.com/b0bbywan/odios/issues/105" title="User Testing">📓</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://opac.me"><img src="https://avatars.githubusercontent.com/u/1371207?v=4?s=100" width="100px;" alt="Pacien B"/><br /><sub><b>Pacien B</b></sub></a><br /><a href="https://github.com/b0bbywan/go-odio-api/pull/161" title="Bug reports">🐛</a> <a href="https://github.com/b0bbywan/go-odio-api/pull/161" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/inattendu"><img src="https://avatars.githubusercontent.com/u/1346143?v=4?s=100" width="100px;" alt="PiB"/><br /><sub><b>PiB</b></sub></a><br /><a href="https://github.com/inattendu/odios-arch" title="Packaging/porting to new platform">📦</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/n33miaz"><img src="https://avatars.githubusercontent.com/u/130704790?v=4?s=100" width="100px;" alt="Neemias Cormino Manso"/><br /><sub><b>Neemias Cormino Manso</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/discussions/122" title="Answering Questions">💬</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ksrvpvl"><img src="https://avatars.githubusercontent.com/u/79405117?v=4?s=100" width="100px;" alt="ksrvpvl"/><br /><sub><b>ksrvpvl</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/discussions?discussions_q=author%3Aksrvpvl" title="Ideas, Planning, & Feedback">🤔</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/x74lz"><img src="https://avatars.githubusercontent.com/u/171424319?v=4?s=100" width="100px;" alt="Willy.D"/><br /><sub><b>Willy.D</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/discussions/122" title="Examples">💡</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Meilenstein"><img src="https://avatars.githubusercontent.com/u/9613441?v=4?s=100" width="100px;" alt="Meilenstein"/><br /><sub><b>Meilenstein</b></sub></a><br /><a href="https://github.com/b0bbywan/odios/discussions/35" title="Examples">💡</a></td>
+      <td align="center" valign="top" width="14.28%"><img src="https://avatars.githubusercontent.com/u/10137?v=4?s=100" width="100px;" alt="Srinath B"/><br /><sub><b>Srinath B</b></sub><br /><a href="#example-srinath" title="Examples">💡</a></td>
     </tr>
   </tbody>
 </table>
