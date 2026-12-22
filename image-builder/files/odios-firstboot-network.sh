@@ -38,7 +38,7 @@ else
     if [[ -n "$snapweb_url" ]]; then
         echo "odios-firstboot-network: snapweb URL = ${snapweb_url}"
         runuser -u "$ODIOS_USER" -- env SNAPWEB_URL="$snapweb_url" \
-            yq -yi '(.systemd.user[] | select(.name == "snapclient.service")).url = env.SNAPWEB_URL' \
+            yq -yi '(.systemd.user[] | select(.name == "snapclient.service")) += {url: env.SNAPWEB_URL, open: "panel"}' \
             "$ODIO_API_CONF"
         echo "odios-firstboot-network: restarting odio-api..."
         runuser -u "$ODIOS_USER" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$ODIOS_USER")" \
