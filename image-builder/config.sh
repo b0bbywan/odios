@@ -2,11 +2,11 @@
 # config.sh — Constants for odios image builder. No logic, only variables.
 
 # Base image URLs — update these when Pi OS releases change
-export PIOS_ARMHF_URL="https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-10-06/2026-10-06-raspios-trixie-armhf-lite.img.xz"
-export PIOS_ARM64_URL="https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-10-06/2026-10-06-raspios-trixie-arm64-lite.img.xz"
+export PIOS_ARMHF_URL="https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-15/2026-12-15-raspios-trixie-armhf-lite.img.xz"
+export PIOS_ARM64_URL="https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-15/2026-12-15-raspios-trixie-arm64-lite.img.xz"
 
-export PIOS_ARMHF_SHA256="2c302771f34c67a0b7ae7aa2e0dcdd3eac660504be59193c011ba79d412e1632"
-export PIOS_ARM64_SHA256="483db18a48da399b5b7022ffae9a07bc6d99daab30e593aedac09b69ff422843"
+export PIOS_ARMHF_SHA256="7cbc5c667af38696236ae39401435d753fcfbb789e4607749383d66de36352e3"
+export PIOS_ARM64_SHA256="107690e9e57e67155638acf13567e05989c745353bba161eeb3b6bf930388426"
 
 # Build parameters
 export IMAGE_GROW_SIZE="2G"
