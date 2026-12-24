@@ -50,6 +50,13 @@ jobs:
       - name: mypy
         run: mypy
 
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release mirror serves the target tag and relays the rest
+        run: ./tests/mirror/test-mirror.sh
+
   role-drift:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

@@ -97,6 +97,13 @@ jobs:
           path: staging/manifest.json
           retention-days: 5
 
+      # Everything a release serves, as the test mirror needs it
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: staging/
+          retention-days: 5
+
   release:
     needs: build
     if: needs.build.outputs.is_release == 'true'
@@ -339,12 +346,7 @@ jobs:
         run: ./tests/test.sh clean
 
   test-install:
-    needs: [build, build-test-image, pre-release, release]
-    if: |
-      !cancelled() &&
-      needs.build.result == 'success' &&
-      needs.build-test-image.result == 'success' &&
-      (needs.pre-release.result == 'success' || needs.release.result == 'success')
+    needs: [build, build-test-image]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -358,21 +360,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
       - name: Test curl|bash (${{ matrix.mode }}${{ matrix.variant }})
         run: ./tests/test.sh ${{ matrix.mode }} ${{ needs.build.outputs.release_tag }}
         env:
           REMOTE_IMAGE: ${{ needs.build-test-image.outputs.image }}${{ matrix.variant }}
+          ODIOS_MIRROR_DIR: release-assets
+
+      - name: Mirror logs
+        if: always()
+        run: docker logs odios-test-mirror
 
       - name: Clean
         if: always()
         run: ./tests/test.sh clean
 
   test-upgrade:
-    needs: [build, pre-release, release]
-    if: |
-      !cancelled() &&
-      needs.build.result == 'success' &&
-      (needs.pre-release.result == 'success' || needs.release.result == 'success')
+    needs: build
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -529,11 +537,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
       - name: "Run upgrade test (${{ matrix.platform }}: ${{ matrix.baseline_tag }}${{ matrix.baseline_variant }} -> ${{ needs.build.outputs.release_tag }} via ${{ matrix.test_action }})"
         run: ./tests/test.sh "${{ matrix.test_action }}" "${{ needs.build.outputs.release_tag }}"
         env:
           REMOTE_IMAGE: ghcr.io/${{ github.repository }}/test-baseline:${{ matrix.baseline_tag }}-${{ matrix.arch }}${{ matrix.baseline_variant }}
           PLATFORM: ${{ matrix.platform }}
+          ODIOS_MIRROR_DIR: release-assets
+
+      - name: Mirror logs
+        if: always()
+        run: docker logs odios-test-mirror
 
       - name: Clean
         if: always()
