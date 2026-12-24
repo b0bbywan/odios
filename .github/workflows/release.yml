@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
   packages: read
 
 env:
@@ -30,6 +30,7 @@ jobs:
     outputs:
       archive_name: ${{ steps.meta.outputs.archive_name }}
       version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +42,7 @@ jobs:
           VERSION="${GITHUB_REF#refs/tags/}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "archive_name=${ARCHIVE_PREFIX}-${VERSION}.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "channel=$(./scripts/release-channel.sh "${VERSION}")" >> "$GITHUB_OUTPUT"
 
       - uses: astral-sh/setup-uv@v10.4.2
 
@@ -61,80 +63,12 @@ jobs:
             staging/manifest.json
             installer/install.sh
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: playbooks-archive
-          path: staging/${{ steps.meta.outputs.archive_name }}
-          retention-days: 5
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: manifest
-          path: staging/manifest.json
-          retention-days: 5
-
-      # Everything a release serves, as the test mirror needs it
+      # Everything the release serves but the images: tested, then published as is
       - uses: actions/upload-artifact@v7
         with:
           name: release-assets
           path: staging/
           retention-days: 5
-
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      attestations: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            installer/install.sh
-            scripts/release-sha256sums.sh
-            scripts/verify-release-attestations.sh
-          sparse-checkout-cone-mode: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: playbooks-archive
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: manifest
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          # Stay out of /releases/latest until publish-manifest has uploaded
-          # the per-arch images + rpi-imager-manifest (~30 min). odio.love
-          # follows that endpoint, so flipping early would advertise a half-
-          # populated release. publish-manifest finalises with `gh release
-          # edit --prerelease=false --latest=true` once everything is in.
-          prerelease: true
-          make_latest: 'false'
-          files: |
-            ${{ needs.build.outputs.archive_name }}
-            installer/install.sh
-            manifest.json
-          generate_release_notes: true
-
-      # Images are covered by image_download_sha256 in the Imager manifest.
-      - name: Publish SHA256SUMS
-        run: |
-          ./scripts/release-sha256sums.sh "${{ needs.build.outputs.version }}" \
-            "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-
-      - name: Verify attestations
-        run: |
-          ./scripts/verify-release-attestations.sh "${{ needs.build.outputs.version }}" \
-            "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
 
   tests:
     needs: build
@@ -146,7 +80,7 @@ jobs:
       release_tag: ${{ needs.build.outputs.version }}
 
   build-image:
-    needs: [build, release]
+    needs: build
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -163,6 +97,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -174,6 +113,7 @@ jobs:
           sudo ./image-builder/build.sh build \
             --arch ${{ matrix.arch }} \
             --version ${{ needs.build.outputs.version }} \
+            --archive "release-assets/${{ needs.build.outputs.archive_name }}" \
             --output ./output
 
       - name: Attest image
@@ -194,25 +134,8 @@ jobs:
           name: odio-${{ matrix.arch }}-${{ needs.build.outputs.version }}
           path: output/odio-*.img.xz
 
-  publish-image:
-    needs: [build, build-image, tests]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download image artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: odio-*-${{ needs.build.outputs.version }}
-          path: images
-          merge-multiple: true
-
-      - name: Upload images to release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.build.outputs.version }}
-          files: images/odio-*.img.xz
-
-  publish-manifest:
-    needs: [build, build-image, tests]
+  publish:
+    needs: [build, tests, build-image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -220,11 +143,23 @@ jobs:
       attestations: write
     steps:
       # Checkout MUST run before download-artifact: actions/checkout wipes the
-      # working directory, which would nuke `entries/` if the order were reversed.
+      # working directory, which would nuke the downloads if the order were reversed.
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/build-rpi-manifests.py
           sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Download images
+        uses: actions/download-artifact@v8
+        with:
+          pattern: odio-*-${{ needs.build.outputs.version }}
+          path: images
+          merge-multiple: true
 
       - name: Download manifest entries
         uses: actions/download-artifact@v8
@@ -240,14 +175,81 @@ jobs:
         with:
           subject-path: odio.rpi-imager-manifest
 
-      - name: Upload combined manifest to release
+      # Always a draft first: the action publishes a prerelease before
+      # uploading its assets, which an immutable release refuses.
+      - name: Create draft release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ needs.build.outputs.version }}
-          files: odio.rpi-imager-manifest
+          draft: true
+          prerelease: ${{ needs.build.outputs.channel == 'alpha' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/${{ needs.build.outputs.archive_name }}
+            release-assets/install.sh
+            release-assets/manifest.json
+            release-assets/SHA256SUMS
+            images/odio-*.img.xz
+            odio.rpi-imager-manifest
 
-      - name: Mark release as final
-        run: gh release edit "${{ needs.build.outputs.version }}" --prerelease=false --latest=true
+      # The only step that makes anything public, and it does so once:
+      # odio.love follows /releases/latest and must never see a partial release.
+      - name: Publish release
+        run: |
+          gh release edit "${{ needs.build.outputs.version }}" --draft=false \
+            --latest=${{ needs.build.outputs.channel == 'latest' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+
+  # The tests above ran against the mirror: this is the one check of the real
+  # download path, through the entry point users are given.
+  smoke:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    env:
+      BUILD_CACHE_FROM: ghcr.io/${{ github.repository }}/test:buildcache
+      EXPECT_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Retried: the release is already public, and a rate limit on GitHub's
+      # API or a lagging /releases/latest is not a broken release.
+      - name: Install the latest release from odio.love
+        if: needs.build.outputs.channel == 'latest'
+        uses: nick-fields/retry@v4
+        with:
+          max_attempts: 3
+          retry_wait_seconds: 60
+          timeout_minutes: 30
+          command: ./tests/test.sh --build install latest
+        env:
+          INSTALL_SH_URL: https://odio.love/install
+
+      - name: Install the alpha from its release
+        if: needs.build.outputs.channel == 'alpha'
+        uses: nick-fields/retry@v4
+        with:
+          max_attempts: 3
+          retry_wait_seconds: 60
+          timeout_minutes: 30
+          command: ./tests/test.sh --build install "$EXPECT_VERSION"
+
+      - name: Verify attestations
+        run: |
+          ./scripts/verify-release-attestations.sh "$EXPECT_VERSION" \
+            "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+
+      - name: Clean
+        if: always()
+        run: ./tests/test.sh clean
