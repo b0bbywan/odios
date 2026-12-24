@@ -47,9 +47,6 @@ Build options:
 # Build a release image
 sudo ./image-builder/build.sh build --arch arm64 --version 2026.3.0
 
-# Build from a PR pre-release
-sudo ./image-builder/build.sh build --arch armhf --version pr-5
-
 # Fast iteration: keep workdir and skip shrink
 sudo ./image-builder/build.sh build --arch arm64 --version 2026.3.0 --keep --skip-shrink
 
