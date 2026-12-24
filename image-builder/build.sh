@@ -16,6 +16,7 @@ source "$SCRIPT_DIR/lib/manifest.sh"
 COMMAND=""
 ARCH=""
 VERSION=""
+ARCHIVE=""
 WORKDIR="/tmp/odios-build"
 OUTPUT_DIR="./output"
 KEEP="false"
@@ -44,6 +45,8 @@ Commands:
 Build options:
   --arch <armhf|arm64>       Target architecture (required)
   --version <version>        odios version tag (required)
+  --archive <file>           Use this release archive instead of downloading the
+                             tag's; checked against the SHA256SUMS next to it
   --workdir <path>           Working directory (default: /tmp/odios-build)
   --output <path>            Output directory (default: ./output)
   --keep                     Don't delete workdir after build (for debugging)
@@ -52,7 +55,7 @@ Build options:
 
 Examples:
   sudo $0 build --arch armhf --version 2026.3.0
-  sudo $0 build --arch arm64 --version pr-5 --keep
+  sudo $0 build --arch arm64 --version 2026.3.0b1 --keep
   sudo $0 clean --workdir /tmp/odios-build
 EOF
     exit 1
@@ -68,6 +71,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --arch)         ARCH="$2"; shift 2 ;;
         --version)      VERSION="$2"; shift 2 ;;
+        --archive)      ARCHIVE="$2"; shift 2 ;;
         --workdir)      WORKDIR="$2"; shift 2 ;;
         --output)       OUTPUT_DIR="$2"; shift 2 ;;
         --keep)         KEEP="true"; shift ;;
@@ -109,7 +113,7 @@ case "$COMMAND" in
         setup_qemu "$ARCH" "$ROOTFS"
 
         # 4. Provision
-        provision_image "$ROOTFS" "$VERSION"
+        provision_image "$ROOTFS" "$VERSION" "$ARCHIVE"
 
         # 5. Verify auto-expand is intact
         verify_auto_expand "$ROOTFS"
