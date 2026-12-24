@@ -331,6 +331,48 @@ PYSTATE
     echo "=== audioserver=pipewire OK ==="
 }
 
+# customServices through a conf.d drop-in: mpd2mpris is added, upmpdcli turns
+# internal (unlisted, not controllable), every other service stays listed.
+assert_custom_services() {
+    echo "=== Asserting odio-api customServices ==="
+    docker exec -u odio "${CONTAINER_NAME}" bash -c "${USER_SYSTEMD_PRELUDE}"'
+        set -e
+        fail() { echo "ERROR: $*" >&2; exit 1; }
+        api=http://localhost:8018
+        dropin=$HOME/.config/odio-api/conf.d/99-test-custom.yml
+
+        listed() {
+            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$api/services" \
+              | python3 -c "import json, sys; print(*sorted(s[\"name\"] for s in json.load(sys.stdin) if s[\"running\"] or not sys.argv[1:]), sep=\"\n\")" "$@"
+        }
+        restart_url="$api/services/user/upmpdcli.service/restart"
+
+        before=$(listed)
+        ! grep -qx mpd2mpris.service <<<"$before" || fail "mpd2mpris.service already listed"
+        grep -qx upmpdcli.service <<<"$before" || fail "upmpdcli.service not listed"
+
+        trap "rm -f \"$dropin\"; systemctl --user restart odio-api.service" EXIT
+        cat > "$dropin" <<EOF
+systemd:
+  customServices:
+    user:
+      - name: mpd2mpris.service
+      - name: upmpdcli.service
+        internal: true
+EOF
+        systemctl --user restart odio-api.service
+
+        want=$( { grep -vx upmpdcli.service <<<"$before"; echo mpd2mpris.service; } | LC_ALL=C sort)
+        got=$(listed | LC_ALL=C sort)
+        [[ "$got" == "$want" ]] || fail "services are [$got], want [$want]"
+        listed running | grep -qx mpd2mpris.service || fail "mpd2mpris.service is not running"
+
+        code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "$restart_url")
+        [[ "$code" == 404 ]] || fail "restart of internal upmpdcli.service returned $code, want 404"
+    '
+    echo "=== customServices OK ==="
+}
+
 # disable.yml as odioctl will run it: only the removals, what stays installed
 # comes from the state. Three roles (a hook, a user unit, a system unit) and two
 # features (one with a unit, one with a hook), on an odio installed without
@@ -440,7 +482,7 @@ while [[ "${1:-}" == --* ]]; do
         echo ""
         echo "  test               - Pull/build + start + run playbook directly (default)"
         echo "  shell              - Shell into running container"
-        echo "  rerun              - Re-run playbook without restart"
+        echo "  rerun              - Re-run playbook without restart, then assert odio-api customServices"
         echo "  clean              - Remove container"
         echo "  install [TAG]               - Test install.sh as user odio (sudo)"
         echo "  install-root [TAG]          - Test install.sh as root, TARGET_USER=odio"
@@ -547,6 +589,8 @@ case "${ACTION}" in
   rerun)
     echo "=== Re-running playbook ==="
     run_playbook "$@"
+    # PLATFORM runs are in image mode: no odio-api to query.
+    [[ -n "${PLATFORM}" ]] || assert_custom_services
     ;;
 
   test-pipewire)
