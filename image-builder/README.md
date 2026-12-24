@@ -34,6 +34,8 @@ Commands:
 Build options:
   --arch <armhf|arm64>       Target architecture (required)
   --version <version>        odios version tag (required)
+  --archive <file>           Use this release archive instead of downloading the
+                             tag's; checked against the SHA256SUMS next to it
   --workdir <path>           Working directory (default: /tmp/odios-build)
   --output <path>            Output directory (default: ./output)
   --keep                     Don't delete workdir after build (for debugging)
