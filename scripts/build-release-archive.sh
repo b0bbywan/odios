@@ -9,7 +9,8 @@
 #   <version>          stamped into VERSION and manifest.json (default: the
 #                      tag on HEAD, else git describe of HEAD)
 #   --name <archive>   archive file name (default: odio-<version>.tar.gz)
-#   --output <dir>     where the archive and manifest.json land (default: output)
+#   --output <dir>     where the archive, manifest.json, install.sh and their
+#                      SHA256SUMS land (default: output)
 #
 # Env:
 #   GNU_EMAIL          written to group_vars/all/secrets.yml when set
@@ -102,6 +103,10 @@ tar --create --format=gnu --sort=name \
     -C "${STAGING}" ansible vendor licenses VERSION manifest.json \
     | gzip -9 --no-name > "${OUTPUT}/${NAME}"
 cp "${STAGING}/manifest.json" "${OUTPUT}/manifest.json"
+cp installer/install.sh "${OUTPUT}/install.sh"
+# Same names and format as the release's SHA256SUMS
+(cd "${OUTPUT}" && sha256sum "${NAME}" install.sh manifest.json \
+    | LC_ALL=C sort -k2 > SHA256SUMS)
 
 echo "Archive: ${OUTPUT}/${NAME} ($(du -sh "${OUTPUT}/${NAME}" | cut -f1))"
 echo "SHA256:  $(sha256sum "${OUTPUT}/${NAME}" | cut -d' ' -f1)"
