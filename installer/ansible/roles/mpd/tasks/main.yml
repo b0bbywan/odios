@@ -1,6 +1,6 @@
 ---
 # odios_role_pre_scaffold: true on installs predating the latest mpd scaffold
-# (mpd2mpris startup weight, 2026.11.0rc1); gates every mpd migration.
+# (mpd2mpris startup weight, 2026.11.0rc1).
 - name: Resolve prior role version
   ansible.builtin.include_tasks: "../../../tasks/resolve_prior_version.yml"
   vars:
@@ -66,6 +66,10 @@
   become: "{{ become_for_target_user }}"
   when: ansible_role_name not in odios_prior_roles
 
+- name: Clean up after previous versions
+  ansible.builtin.include_tasks: cleanup.yml
+  when: ansible_role_name in odios_installed_role_versions
+
 - name: MPD config - paths
   ansible.builtin.blockinfile:
     path: "/home/{{ target_user }}/.config/mpd/mpd.conf"
@@ -83,23 +87,6 @@
       auto_update             "yes"
   become: "{{ become_for_target_user }}"
   become_user: "{{ target_user }}"
-  notify: Restart mpd
-
-# Listeners (unix socket + TCP 6600) are owned by the packaged mpd.socket
-# user unit (ListenStream=%t/mpd/socket, ListenStream=6600). MPD inherits them
-# via socket activation, so no bind_to_address/port belongs in mpd.conf. Drop
-# the old managed network block from previously-installed configs to avoid a
-# double-bind ("address already in use") against the socket unit.
-- name: MPD config - drop legacy network block
-  ansible.builtin.blockinfile:
-    path: "/home/{{ target_user }}/.config/mpd/mpd.conf"
-    marker: "# {mark} ANSIBLE MANAGED BLOCK - network"
-    state: absent
-  become: "{{ become_for_target_user }}"
-  become_user: "{{ target_user }}"
-  when:
-    - ansible_role_name in odios_prior_roles
-    - odios_role_pre_scaffold | bool
   notify: Restart mpd
 
 - name: MPD config - zeroconf
@@ -126,18 +113,6 @@
   become: "{{ become_for_target_user }}"
   become_user: "{{ target_user }}"
   notify: Restart mpd
-
-# Pre-audioserver installs pinned the output block to a "pulseaudio" marker;
-# drop it so the audioserver-keyed block below is the only output.
-- name: MPD config - remove legacy pulseaudio output block
-  ansible.builtin.blockinfile:
-    path: "/home/{{ target_user }}/.config/mpd/mpd.conf"
-    marker: "# {mark} ANSIBLE MANAGED BLOCK - output pulseaudio"
-    state: absent
-  become: "{{ become_for_target_user }}"
-  become_user: "{{ target_user }}"
-  notify: Restart mpd
-  when: ansible_role_name in odios_prior_roles
 
 - name: MPD config - audioserver output
   ansible.builtin.blockinfile:
