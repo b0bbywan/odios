@@ -2,6 +2,31 @@
 
 Notable changes per release. Full notes, install commands and credits on [GitHub releases](https://github.com/b0bbywan/odios/releases).
 
+## [2026.12.0rc1](https://github.com/b0bbywan/odios/releases/tag/2026.12.0rc1) - 2026-12-24
+
+- CD & USB player web UI, opened from the dashboard: current song with its cover, play, pause, skip, stop and eject discs and USB drives, play a stream URL
+- Webradios: saved from the player's web UI in an MPD playlist, playable from myMPD and other MPD clients
+- myMPD and the CD & USB player are served by odio-api on port 8018, under `/apps/mympd/` and `/apps/discplayer/`
+- Dashboard updates in place: volume and seek sliders no longer jump back, open panels and tracklist scroll stay as they are
+- `customServices` in `~/.config/odio-api/conf.d/`: add, replace or hide single services in the dashboard without copying the whole list; the `10-systemd.yml.default` reference is removed on upgrade
+- Remotes: a key can be bound to an `event` action, published by odio-api for your own automations
+- A disc keeps playing when mpd-discplayer restarts
+- USB drives: the current music plays on while MPD indexes the drive, then the drive takes over (it used to stop as soon as indexing started)
+- Fixed: disc ejects missed with some drives
+- Fixed: unmuting a player brought it back at full volume instead of its previous one
+- Fixed: AirPlay player sometimes missing from the dashboard until odio-api restarted
+- Fixed: on SD images, Snapweb opened in a new tab instead of the dashboard panel
+- Fixed: upgrades and Audio HAT changes from the web UI refused on Ubuntu 26.04, whose default sudo is sudo-rs
+- PipeWire (experimental): network sink left to odio-api, the `pipewire-pulse.conf` deployed by odios is removed on upgrade
+- Fixed: PipeWire failing to start when its Snapcast discovery module isn't available, thanks @inattendu (#118)
+- SD images based on Raspberry Pi OS 2026-12-15
+- Upgrade note, Ubuntu 26.04: run `sudo apt update && sudo apt install odioctl` first, odioctl 0.4.2 can't start the upgrade from the web UI there
+- Upgrade note: a `conf.d` file that sets `systemd.user` still replaces the whole list, so the new web app links don't show up with it; moving it to `customServices` brings them back
+- Updates:
+  - odio-api 0.19.5: web apps of local services, `customServices`, smoother dashboard
+  - odioctl 0.4.3: works with sudo-rs
+  - mpd-discplayer 0.10.0: web UI, web API, webradios, new CLI commands (`--play`, `--stop` and `--eject` still work but are deprecated)
+
 ## [2026.11.0rc2](https://github.com/b0bbywan/odios/releases/tag/2026.11.0rc2) - 2026-11-28
 
 - Bluetooth: aptX and aptX HD with PulseAudio
