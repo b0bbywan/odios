@@ -1,0 +1,48 @@
+---
+- name: Cleanup before 2026.9.0b1 (odio-upgrade replaced by the odioctl package)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.9.0b1', '<', version_type='pep440')
+  block:
+    - name: Remove per-user upgrade scripts and units
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/{{ item }}"
+        state: absent
+      become: "{{ become_for_target_user }}"
+      loop:
+        - .local/bin/odio-check-upgrade
+        - .local/bin/odio-upgrade
+        - .config/systemd/user/odio-check-upgrade.service
+        - .config/systemd/user/odio-check-upgrade.timer
+        - .config/systemd/user/odio-upgrade.service
+        - .config/systemd/user/default.target.wants/odio-check-upgrade.timer
+        # Stale enable symlink pointing at the removed /etc/systemd/user copy.
+        - .config/systemd/user/timers.target.wants/odio-check-upgrade.timer
+
+    # Units in /etc/systemd/user shadow the deb's /usr/lib/systemd/user ones.
+    - name: Remove system-wide upgrade artifacts
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      become: true
+      register: upgrade_old_units
+      loop:
+        - /usr/local/bin/odio-check-upgrade
+        - /usr/local/bin/odio-upgrade
+        - /etc/sudoers.d/010_odio-upgrade
+        - /etc/systemd/user/odio-check-upgrade.service
+        - /etc/systemd/user/odio-check-upgrade.timer
+        - /etc/systemd/user/odio-upgrade.service
+
+- name: Cleanup before 2026.10.0b1 (odioctl-web.socket replaced by odioctl-web-proxy.socket)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.10.0b1', '<', version_type='pep440')
+  block:
+    # Socket first, so it can't reactivate the service.
+    - name: Disable odioctl-web socket
+      ansible.builtin.include_tasks: "../../../tasks/systemd_disable_user.yml"
+      vars:
+        service_name: odioctl-web.socket
+        wanted_by: sockets.target
+
+    - name: Stop odioctl-web
+      ansible.builtin.include_tasks: "../../../tasks/systemd_stop_user.yml"
+      vars:
+        service_name: odioctl-web.service
