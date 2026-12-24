@@ -267,6 +267,18 @@ assert_state_schema() {
     docker exec -u odio "${CONTAINER_NAME}" /usr/bin/odioctl upgrade verify --expected-version "$target"
 }
 
+# Leftovers every baseline carries or predates, including those without state.json.
+assert_cleanup() {
+    local path
+    for path in /etc/apt/sources.list.d/upmpdcli.sources \
+                /usr/local/bin/pulse-tcp.sh /usr/lib/systemd/user/pulse-tcp.service; do
+        if docker exec "${CONTAINER_NAME}" test -e "${path}"; then
+            echo "ERROR: ${path} still there after the upgrade" >&2
+            exit 1
+        fi
+    done
+}
+
 # Assert the odio_progress callback fired on the captured upgrade output:
 # begin/progress/end events plus the synthetic setup/finalize bracket steps.
 assert_progress() {
@@ -760,6 +772,8 @@ EOF
 
     echo "=== [${ACTION}] Asserting state.json reflects ${TARGET} ==="
     assert_state_schema "${TARGET}"
+    echo "=== [${ACTION}] Asserting leftovers are gone ==="
+    assert_cleanup
     echo "=== Done ==="
     ;;
 esac
