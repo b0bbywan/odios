@@ -1,0 +1,57 @@
+name: Pull request
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'image-builder/**'
+      - 'installer/**'
+      - 'scripts/**'
+      - 'tests/**'
+      # uv.lock pins the ansible-core vendored in the archive
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '!**/*.md'
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# Read-only on purpose: fork pull requests get nothing more.
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Build archive
+        env:
+          GNU_EMAIL: ${{ secrets.GNU_EMAIL }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          ./scripts/build-release-archive.sh --name odio-dev.tar.gz --output staging \
+            "$(git describe --tags --long --always --match='[0-9][0-9][0-9][0-9].*' "$HEAD_SHA")"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: staging/
+          retention-days: 5
+
+  tests:
+    needs: build
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      release_tag: pr-${{ github.event.pull_request.number }}
