@@ -60,6 +60,9 @@ bluetooth:
   pairingTimeout: 60s
   idleTimeout: 30m
   scanTimeout: 60s
+  # power the adapter up when odio-api starts, so the machine comes up
+  # with bluetooth ready
+  poweronstart: true
 {% endif %}
 
 {% if is_headless or install_mode == "image" %}
