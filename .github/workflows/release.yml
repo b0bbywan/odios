@@ -1,28 +1,17 @@
-name: Publish Playbooks
+name: Release
 
 on:
   push:
     tags:
       - '[0-9][0-9][0-9][0-9].*'
-  pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'image-builder/**'
-      - 'installer/**'
-      - 'scripts/**'
-      - 'tests/**'
-      # uv.lock pins the ansible-core vendored in the archive
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '!**/*.md'
 
 concurrency:
-  group: release-${{ github.event.pull_request.number || github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: write
-  packages: write
+  packages: read
 
 env:
   ARCHIVE_PREFIX: odio
@@ -41,8 +30,6 @@ jobs:
     outputs:
       archive_name: ${{ steps.meta.outputs.archive_name }}
       version: ${{ steps.meta.outputs.version }}
-      is_release: ${{ steps.meta.outputs.is_release }}
-      release_tag: ${{ steps.meta.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,20 +38,9 @@ jobs:
       - name: Set build metadata
         id: meta
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/[0-9]* ]]; then
-            VERSION="${GITHUB_REF#refs/tags/}"
-            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-            echo "archive_name=${ARCHIVE_PREFIX}-${VERSION}.tar.gz" >> "$GITHUB_OUTPUT"
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-            echo "release_tag=${VERSION}" >> "$GITHUB_OUTPUT"
-          else
-            SHA="${{ github.event.pull_request.head.sha }}"
-            VERSION=$(git describe --tags --long --always --match='[0-9][0-9][0-9][0-9].*' "${SHA}")
-            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-            echo "archive_name=${ARCHIVE_PREFIX}-dev.tar.gz" >> "$GITHUB_OUTPUT"
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-            echo "release_tag=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
-          fi
+          VERSION="${GITHUB_REF#refs/tags/}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "archive_name=${ARCHIVE_PREFIX}-${VERSION}.tar.gz" >> "$GITHUB_OUTPUT"
 
       - uses: astral-sh/setup-uv@v10.4.2
 
@@ -106,7 +82,6 @@ jobs:
 
   release:
     needs: build
-    if: needs.build.outputs.is_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -147,7 +122,7 @@ jobs:
       # Images are covered by image_download_sha256 in the Imager manifest.
       - name: Publish SHA256SUMS
         run: |
-          ./scripts/release-sha256sums.sh "${{ needs.build.outputs.release_tag }}" \
+          ./scripts/release-sha256sums.sh "${{ needs.build.outputs.version }}" \
             "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -155,416 +130,23 @@ jobs:
 
       - name: Verify attestations
         run: |
-          ./scripts/verify-release-attestations.sh "${{ needs.build.outputs.release_tag }}" \
+          ./scripts/verify-release-attestations.sh "${{ needs.build.outputs.version }}" \
             "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
 
-  pre-release:
+  tests:
     needs: build
-    if: needs.build.outputs.is_release == 'false' && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
     permissions:
-      contents: write
-      attestations: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            installer/install.sh
-            scripts/release-sha256sums.sh
-            scripts/verify-release-attestations.sh
-          sparse-checkout-cone-mode: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: playbooks-archive
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: manifest
-
-      - name: Create GitHub Pre-Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: pr-${{ github.event.pull_request.number }}
-          name: "PR #${{ github.event.pull_request.number }} — ${{ needs.build.outputs.version }}"
-          prerelease: true
-          make_latest: false
-          files: |
-            ${{ needs.build.outputs.archive_name }}
-            installer/install.sh
-            manifest.json
-          body: |
-            Pre-release automatique pour la PR #${{ github.event.pull_request.number }}.
-
-            **Commit :** `${{ github.event.pull_request.head.sha }}`
-
-      - name: Publish SHA256SUMS
-        run: |
-          ./scripts/release-sha256sums.sh "${{ needs.build.outputs.release_tag }}" \
-            "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-
-      - name: Verify attestations
-        run: |
-          ./scripts/verify-release-attestations.sh "${{ needs.build.outputs.release_tag }}" \
-            "${{ needs.build.outputs.archive_name }}" install.sh manifest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-
-  build-test-image:
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - variant: ""
-            platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
-            amd64_base: debian:trixie
-          - variant: -ubuntu-26.04
-            platforms: linux/amd64
-            amd64_base: ubuntu:26.04
-    outputs:
-      image: ${{ steps.meta.outputs.image }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set image tag
-        id: meta
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          if [[ "${{ needs.build.outputs.is_release }}" == "true" ]]; then
-            TAG="${{ needs.build.outputs.version }}"
-          else
-            TAG="${HEAD_REF//\//-}"   # docker tags reject '/', branch names don't
-          fi
-          echo "image=ghcr.io/${{ github.repository }}/test:${TAG}" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cleanup: false
-
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: tests/Dockerfile.test
-          push: true
-          platforms: ${{ matrix.platforms }}
-          build-args: AMD64_BASE=${{ matrix.amd64_base }}
-          tags: ${{ steps.meta.outputs.image }}${{ matrix.variant }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}/test:buildcache${{ matrix.variant }}
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}/test:buildcache${{ matrix.variant }},mode=max
-
-  test-playbook:
-    needs: build-test-image
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - action: test
-            rerun: rerun
-          - action: test-as-other-user
-            rerun: rerun-as-other-user
-          - action: test-pipewire
-            rerun: rerun-pipewire
-          - action: test-disable
-            rerun: rerun-disable
-          - action: test
-            rerun: rerun
-            variant: -ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Run playbook (${{ matrix.action }}${{ matrix.variant }})
-        run: ./tests/test.sh ${{ matrix.action }}
-        env:
-          REMOTE_IMAGE: ${{ needs.build-test-image.outputs.image }}${{ matrix.variant }}
-
-      - name: Re-run playbook (idempotence)
-        run: ./tests/test.sh ${{ matrix.rerun }}
-
-      - name: Clean
-        if: always()
-        run: ./tests/test.sh clean
-
-  test-playbook-arm:
-    needs: build-test-image
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            qemu: false
-          - platform: linux/arm/v7
-            runner: ubuntu-latest
-            qemu: true
-          - platform: linux/arm/v6
-            runner: ubuntu-latest
-            qemu: true
-            experimental: true
-    continue-on-error: ${{ matrix.experimental == true }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Set up QEMU
-        if: matrix.qemu
-        uses: docker/setup-qemu-action@v4
-
-      - name: Run playbook test (${{ matrix.platform }})
-        run: ./tests/test.sh
-        env:
-          REMOTE_IMAGE: ${{ needs.build-test-image.outputs.image }}
-          PLATFORM: ${{ matrix.platform }}
-
-      - name: Clean
-        if: always()
-        run: ./tests/test.sh clean
-
-  test-install:
-    needs: [build, build-test-image]
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - mode: install
-          - mode: install-root
-          - mode: install-as-other-user
-          - mode: install
-            variant: -ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-assets
-          path: release-assets
-
-      - name: Test curl|bash (${{ matrix.mode }}${{ matrix.variant }})
-        run: ./tests/test.sh ${{ matrix.mode }} ${{ needs.build.outputs.release_tag }}
-        env:
-          REMOTE_IMAGE: ${{ needs.build-test-image.outputs.image }}${{ matrix.variant }}
-          ODIOS_MIRROR_DIR: release-assets
-
-      - name: Mirror logs
-        if: always()
-        run: docker logs odios-test-mirror
-
-      - name: Clean
-        if: always()
-        run: ./tests/test.sh clean
-
-  test-upgrade:
-    needs: build
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Exercise each stage of the upgrade-mechanism rollout:
-          #   - 2026.4.0rc3 : pre-state.json era → odio-upgrade falls back to
-          #                   reconstructing roles from odio-api's config.yaml
-          #   - 2026.4.1rc1 : state.json present, no `features` block yet
-          #   - 2026.4.1rc2 : state.json with `features` block (motd / tidal /
-          #                   upnpwebradios tracked)
-          #   - 2026.4.2b1  : embedded /usr/local/bin/odio-upgrade (PR) or
-          #                   systemctl --user start odio-upgrade.service (tag)
-          #   - 2026.4.2b2  : same — closest baseline, exercises the embedded
-          #                   path one more release down
-          #   - 2026.7.0rc2 : last pre-odioctl release, and the only baseline
-          #                   carrying /etc/sudoers.d/010_odio-upgrade and a
-          #                   sudo-based odio-upgrade.service — what exercises
-          #                   the cleanup and the switch to the %odioctl group
-          #   - 2026.9.0b1  : first odioctl release → odioctl-to-odioctl upgrade
-          #   - pr-121      : pipewire variant, first build whose image-mode
-          #                   pipewire install works
-          # `upgrade-from-image-fetch` curls the last published odio_upgrade.py
-          # (2026.7.0rc2), applies the target with it, then re-applies through
-          # the odioctl that upgrade installed — the real migration path off the
-          # /usr/local/bin script.
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.0rc3"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.1rc1"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.1rc2"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.2b1"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.2b2"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.2b1"
-            test_action: upgrade-from-image-embedded
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.2b2"
-            test_action: upgrade-from-image-embedded
-          # Sanity: a non-target_user member of users + odio (with NOPASSWD
-          # sudo) can trigger the upgrade. Validates the group permissions
-          # on /var/lib/odio/state.json introduced this PR.
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            arch: arm64
-            baseline_tag: "2026.4.2b1"
-            test_action: upgrade-from-image-fetch-as-other-user
-          # Native amd64 covers the systemctl --user path. Baseline pushed
-          # manually via scripts/build-baseline-amd64.sh.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.4.2b1"
-            test_action: upgrade-from-image-systemctl
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.4.2b1"
-            test_action: upgrade-from-image-embedded
-          # odio_progress callback: baseline built from this PR (its embedded
-          # odio-upgrade knows --progress), upgraded live with --progress so the
-          # ODIO_PROGRESS events are asserted on the captured output.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "pr-64"
-            test_action: upgrade-from-image-progress
-          # Baseline installed without mpd / mpd-discplayer / upmpdcli —
-          # exercises smart-upgrade against a state.roles that legitimately
-          # omits those entries. Variant images built via
-          # `build-baseline-amd64.sh --no-mpd-stack`.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.4.2b1"
-            baseline_variant: "-no-mpd-stack"
-            test_action: upgrade-from-image-fetch
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.4.2b2"
-            baseline_variant: "-no-mpd-stack"
-            test_action: upgrade-from-image-fetch
-          # Pre-odioctl baseline. `embedded` runs on every PR and covers the
-          # legacy sudoers/unit cleanup; `systemctl` is the only path that
-          # reaches odio-upgrade.service, hence sudo and the %odioctl group,
-          # and it self-skips until the published manifest names the target.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.7.0rc2"
-            test_action: upgrade-from-image-embedded
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.7.0rc2"
-            test_action: upgrade-from-image-systemctl
-          # odioctl baseline: `odioctl` runs the baseline's own odioctl apply;
-          # `systemctl` pins the target via /etc/default/odioctl, so both run on every PR.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.9.0b1"
-            test_action: upgrade-from-image-odioctl
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.9.0b1"
-            test_action: upgrade-from-image-systemctl
-          # Component enabled on an odio already at the target: the apply that
-          # installs qbzd must re-run odio_api so its service list follows.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "2026.9.0b1"
-            test_action: upgrade-from-image-enable-qbzd
-          # PipeWire baseline still carrying the pipewire-pulse.conf (tcp:4713)
-          # dropped in 2026.12.0rc1.
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-            arch: amd64
-            baseline_tag: "pr-121"
-            baseline_variant: "-pipewire"
-            test_action: upgrade-from-image-pipewire
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-assets
-          path: release-assets
-
-      - name: "Run upgrade test (${{ matrix.platform }}: ${{ matrix.baseline_tag }}${{ matrix.baseline_variant }} -> ${{ needs.build.outputs.release_tag }} via ${{ matrix.test_action }})"
-        run: ./tests/test.sh "${{ matrix.test_action }}" "${{ needs.build.outputs.release_tag }}"
-        env:
-          REMOTE_IMAGE: ghcr.io/${{ github.repository }}/test-baseline:${{ matrix.baseline_tag }}-${{ matrix.arch }}${{ matrix.baseline_variant }}
-          PLATFORM: ${{ matrix.platform }}
-          ODIOS_MIRROR_DIR: release-assets
-
-      - name: Mirror logs
-        if: always()
-        run: docker logs odios-test-mirror
-
-      - name: Clean
-        if: always()
-        run: ./tests/test.sh clean
-        env:
-          PLATFORM: ${{ matrix.platform }}
+      contents: read
+      packages: read
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      release_tag: ${{ needs.build.outputs.version }}
 
   build-image:
-    needs: [build, pre-release, release]
-    if: |
-      !cancelled() &&
-      needs.build.result == 'success' &&
-      (needs.pre-release.result == 'success' || needs.release.result == 'success')
+    needs: [build, release]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -591,7 +173,7 @@ jobs:
         run: |
           sudo ./image-builder/build.sh build \
             --arch ${{ matrix.arch }} \
-            --version ${{ needs.build.outputs.release_tag }} \
+            --version ${{ needs.build.outputs.version }} \
             --output ./output
 
       - name: Attest image
@@ -599,77 +181,38 @@ jobs:
         with:
           subject-path: output/odio-*.img.xz
 
-      - name: Build per-arch RPi-Imager manifest (pre-release only)
-        if: needs.build.outputs.is_release != 'true'
-        run: |
-          ./scripts/build-rpi-manifests.py \
-            "odio.${{ matrix.arch }}.rpi-imager-manifest" \
-            output/odio-*.json
-
-      - name: Attest per-arch RPi-Imager manifest (pre-release only)
-        if: needs.build.outputs.is_release != 'true'
-        uses: actions/attest@v4
-        with:
-          subject-path: odio.${{ matrix.arch }}.rpi-imager-manifest
-
       - name: Upload per-arch manifest entry
         uses: actions/upload-artifact@v7
         with:
           name: manifest-${{ matrix.arch }}
           path: output/odio-*.json
 
-      - name: Upload per-arch RPi-Imager manifest (pre-release only)
-        if: needs.build.outputs.is_release != 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: rpi-imager-manifest-${{ matrix.arch }}
-          path: odio.${{ matrix.arch }}.rpi-imager-manifest
-
       - name: Upload image as artifact
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: odio-${{ matrix.arch }}-${{ needs.build.outputs.release_tag }}
+          name: odio-${{ matrix.arch }}-${{ needs.build.outputs.version }}
           path: output/odio-*.img.xz
 
   publish-image:
-    needs: [build, build-image, test-upgrade]
-    if: |
-      !cancelled() &&
-      needs.build.result == 'success' &&
-      needs.build-image.result == 'success' &&
-      needs.test-upgrade.result == 'success'
+    needs: [build, build-image, tests]
     runs-on: ubuntu-latest
     steps:
       - name: Download image artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: odio-*-${{ needs.build.outputs.release_tag }}
+          pattern: odio-*-${{ needs.build.outputs.version }}
           path: images
           merge-multiple: true
 
-      - name: Download per-arch RPi-Imager manifests (pre-release only)
-        if: needs.build.outputs.is_release != 'true'
-        uses: actions/download-artifact@v8
-        with:
-          pattern: rpi-imager-manifest-*
-          path: rpi-manifests
-          merge-multiple: true
-
-      - name: Upload images and per-arch manifests to release
+      - name: Upload images to release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ needs.build.outputs.release_tag }}
-          files: |
-            images/odio-*.img.xz
-            rpi-manifests/odio.*.rpi-imager-manifest
+          tag_name: ${{ needs.build.outputs.version }}
+          files: images/odio-*.img.xz
 
   publish-manifest:
-    needs: [build, build-image, test-upgrade]
-    if: |
-      !cancelled() &&
-      needs.build-image.result == 'success' &&
-      needs.test-upgrade.result == 'success'
+    needs: [build, build-image, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -700,12 +243,11 @@ jobs:
       - name: Upload combined manifest to release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ needs.build.outputs.release_tag }}
+          tag_name: ${{ needs.build.outputs.version }}
           files: odio.rpi-imager-manifest
 
-      - name: Mark release as final (real releases only)
-        if: needs.build.outputs.is_release == 'true'
-        run: gh release edit "${{ needs.build.outputs.release_tag }}" --prerelease=false --latest=true
+      - name: Mark release as final
+        run: gh release edit "${{ needs.build.outputs.version }}" --prerelease=false --latest=true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

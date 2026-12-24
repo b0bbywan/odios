@@ -39,20 +39,31 @@ build_flags() {
     [[ -n "${AMD64_BASE}" ]] && echo "--build-arg AMD64_BASE=${AMD64_BASE}" || true
 }
 
-resolve_image() {
-    local pflags; pflags=$(platform_flags)
+# BUILD_CACHE_FROM: registry cache holding the playbook-independent stage, so
+# only the final COPY of this checkout's playbook is built.
+build_image() {
     local bflags; bflags=$(build_flags)
-    if [[ "${BUILD_LOCAL}" == "true" ]]; then
-        echo "=== Building image locally ==="
+    if [[ -n "${BUILD_CACHE_FROM:-}" ]]; then
+        # shellcheck disable=SC2086
+        docker buildx build --load --cache-from "type=registry,ref=${BUILD_CACHE_FROM}" \
+          ${bflags} -t "${REMOTE_IMAGE}" -f tests/Dockerfile.test .
+    else
         # shellcheck disable=SC2086
         docker build ${bflags} -t "${REMOTE_IMAGE}" -f tests/Dockerfile.test .
+    fi
+}
+
+resolve_image() {
+    local pflags; pflags=$(platform_flags)
+    if [[ "${BUILD_LOCAL}" == "true" ]]; then
+        echo "=== Building image locally ==="
+        build_image
     else
         echo "=== Pulling image ==="
         # shellcheck disable=SC2086
         docker pull ${pflags} "${REMOTE_IMAGE}" || {
             echo "Pull failed, falling back to local build..."
-            # shellcheck disable=SC2086
-            docker build ${bflags} -t "${REMOTE_IMAGE}" -f tests/Dockerfile.test .
+            build_image
         }
     fi
 }
@@ -513,6 +524,7 @@ while [[ "${1:-}" == --* ]]; do
         echo ""
         echo "  Env vars:"
         echo "    PLATFORM           - Docker platform (e.g. linux/arm64, linux/arm/v7, linux/arm/v6)"
+        echo "    BUILD_CACHE_FROM   - Registry cache ref for local builds (e.g. ghcr.io/b0bbywan/odios/test:buildcache)"
         echo "    ODIOS_MIRROR_DIR   - Directory with the target TAG's release assets (archive, install.sh,"
         echo "                         manifest.json, SHA256SUMS), served in place of its GitHub release"
         echo ""
@@ -588,7 +600,7 @@ ansible_extra_flags() {
 }
 
 # Direct playbook runs skip install.sh, which reads odio_version from the
-# build's VERSION file. Same git-describe as release.yml: the -N-g suffix is
+# build's VERSION file. Same git-describe as pull-request.yml: the -N-g suffix is
 # what turns odio_testing_repo on, needed while odioctl is a pre-release.
 odio_version_flag() {
     echo "-e odio_version=$(git describe --tags --long --always --match='[0-9][0-9][0-9][0-9].*')"

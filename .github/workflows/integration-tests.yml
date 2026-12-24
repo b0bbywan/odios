@@ -1,0 +1,312 @@
+name: Integration tests
+
+# Every job that exercises a build. Callers upload the build's `release-assets`
+# artifact first: the release mirror serves it as the release of `release_tag`.
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Tag the build is served under (pr-N, or the pushed tag)"
+        required: true
+        type: string
+
+env:
+  BUILD_CACHE: ghcr.io/${{ github.repository }}/test:buildcache
+  RELEASE_TAG: ${{ inputs.release_tag }}
+
+jobs:
+  test-playbook:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - action: test
+            rerun: rerun
+          - action: test-as-other-user
+            rerun: rerun-as-other-user
+          - action: test-pipewire
+            rerun: rerun-pipewire
+          - action: test-disable
+            rerun: rerun-disable
+          - action: test
+            rerun: rerun
+            variant: -ubuntu-26.04
+            amd64_base: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Run playbook (${{ matrix.action }}${{ matrix.variant }})
+        run: ./tests/test.sh --build ${{ matrix.action }}
+        env:
+          BUILD_CACHE_FROM: ${{ env.BUILD_CACHE }}${{ matrix.variant }}
+          AMD64_BASE: ${{ matrix.amd64_base }}
+
+      - name: Re-run playbook (idempotence)
+        run: ./tests/test.sh ${{ matrix.rerun }}
+
+      - name: Clean
+        if: always()
+        run: ./tests/test.sh clean
+
+  test-playbook-arm:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            qemu: false
+          - platform: linux/arm/v7
+            runner: ubuntu-latest
+            qemu: true
+          - platform: linux/arm/v6
+            runner: ubuntu-latest
+            qemu: true
+            experimental: true
+    continue-on-error: ${{ matrix.experimental == true }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up QEMU
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Run playbook test (${{ matrix.platform }})
+        run: ./tests/test.sh --build
+        env:
+          BUILD_CACHE_FROM: ${{ env.BUILD_CACHE }}
+          PLATFORM: ${{ matrix.platform }}
+
+      - name: Clean
+        if: always()
+        run: ./tests/test.sh clean
+
+  test-install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: install
+          - mode: install-root
+          - mode: install-as-other-user
+          - mode: install
+            variant: -ubuntu-26.04
+            amd64_base: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Test curl|bash (${{ matrix.mode }}${{ matrix.variant }})
+        run: ./tests/test.sh --build ${{ matrix.mode }} "$RELEASE_TAG"
+        env:
+          BUILD_CACHE_FROM: ${{ env.BUILD_CACHE }}${{ matrix.variant }}
+          AMD64_BASE: ${{ matrix.amd64_base }}
+          ODIOS_MIRROR_DIR: release-assets
+
+      - name: Mirror logs
+        if: always()
+        run: docker logs odios-test-mirror
+
+      - name: Clean
+        if: always()
+        run: ./tests/test.sh clean
+
+  test-upgrade:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exercise each stage of the upgrade-mechanism rollout:
+          #   - 2026.4.0rc3 : pre-state.json era → odio-upgrade falls back to
+          #                   reconstructing roles from odio-api's config.yaml
+          #   - 2026.4.1rc1 : state.json present, no `features` block yet
+          #   - 2026.4.1rc2 : state.json with `features` block (motd / tidal /
+          #                   upnpwebradios tracked)
+          #   - 2026.4.2b1  : embedded /usr/local/bin/odio-upgrade (PR) or
+          #                   systemctl --user start odio-upgrade.service (tag)
+          #   - 2026.4.2b2  : same — closest baseline, exercises the embedded
+          #                   path one more release down
+          #   - 2026.7.0rc2 : last pre-odioctl release, and the only baseline
+          #                   carrying /etc/sudoers.d/010_odio-upgrade and a
+          #                   sudo-based odio-upgrade.service — what exercises
+          #                   the cleanup and the switch to the %odioctl group
+          #   - 2026.9.0b1  : first odioctl release → odioctl-to-odioctl upgrade
+          #   - pr-121      : pipewire variant, first build whose image-mode
+          #                   pipewire install works
+          # `upgrade-from-image-fetch` curls the last published odio_upgrade.py
+          # (2026.7.0rc2), applies the target with it, then re-applies through
+          # the odioctl that upgrade installed — the real migration path off the
+          # /usr/local/bin script.
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.0rc3"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.1rc1"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.1rc2"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.2b1"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.2b2"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.2b1"
+            test_action: upgrade-from-image-embedded
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.2b2"
+            test_action: upgrade-from-image-embedded
+          # Sanity: a non-target_user member of users + odio (with NOPASSWD
+          # sudo) can trigger the upgrade. Validates the group permissions
+          # on /var/lib/odio/state.json introduced this PR.
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline_tag: "2026.4.2b1"
+            test_action: upgrade-from-image-fetch-as-other-user
+          # Native amd64 covers the systemctl --user path. Baseline pushed
+          # manually via scripts/build-baseline-amd64.sh.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.4.2b1"
+            test_action: upgrade-from-image-systemctl
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.4.2b1"
+            test_action: upgrade-from-image-embedded
+          # odio_progress callback: baseline built from this PR (its embedded
+          # odio-upgrade knows --progress), upgraded live with --progress so the
+          # ODIO_PROGRESS events are asserted on the captured output.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "pr-64"
+            test_action: upgrade-from-image-progress
+          # Baseline installed without mpd / mpd-discplayer / upmpdcli —
+          # exercises smart-upgrade against a state.roles that legitimately
+          # omits those entries. Variant images built via
+          # `build-baseline-amd64.sh --no-mpd-stack`.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.4.2b1"
+            baseline_variant: "-no-mpd-stack"
+            test_action: upgrade-from-image-fetch
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.4.2b2"
+            baseline_variant: "-no-mpd-stack"
+            test_action: upgrade-from-image-fetch
+          # Pre-odioctl baseline. `embedded` runs on every PR and covers the
+          # legacy sudoers/unit cleanup; `systemctl` is the only path that
+          # reaches odio-upgrade.service, hence sudo and the %odioctl group,
+          # and it self-skips until the published manifest names the target.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.7.0rc2"
+            test_action: upgrade-from-image-embedded
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.7.0rc2"
+            test_action: upgrade-from-image-systemctl
+          # odioctl baseline: `odioctl` runs the baseline's own odioctl apply;
+          # `systemctl` pins the target via /etc/default/odioctl, so both run on every PR.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.9.0b1"
+            test_action: upgrade-from-image-odioctl
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.9.0b1"
+            test_action: upgrade-from-image-systemctl
+          # Component enabled on an odio already at the target: the apply that
+          # installs qbzd must re-run odio_api so its service list follows.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.9.0b1"
+            test_action: upgrade-from-image-enable-qbzd
+          # PipeWire baseline still carrying the pipewire-pulse.conf (tcp:4713)
+          # dropped in 2026.12.0rc1.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "pr-121"
+            baseline_variant: "-pipewire"
+            test_action: upgrade-from-image-pipewire
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: "Run upgrade test (${{ matrix.platform }}: ${{ matrix.baseline_tag }}${{ matrix.baseline_variant }} -> ${{ inputs.release_tag }} via ${{ matrix.test_action }})"
+        run: ./tests/test.sh "${{ matrix.test_action }}" "$RELEASE_TAG"
+        env:
+          REMOTE_IMAGE: ghcr.io/${{ github.repository }}/test-baseline:${{ matrix.baseline_tag }}-${{ matrix.arch }}${{ matrix.baseline_variant }}
+          PLATFORM: ${{ matrix.platform }}
+          ODIOS_MIRROR_DIR: release-assets
+
+      - name: Mirror logs
+        if: always()
+        run: docker logs odios-test-mirror
+
+      - name: Clean
+        if: always()
+        run: ./tests/test.sh clean
+        env:
+          PLATFORM: ${{ matrix.platform }}
