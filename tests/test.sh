@@ -124,7 +124,9 @@ start_container() {
 
 install_sh_url() {
     local tag="$1"
-    if [[ "$tag" == "latest" ]]; then
+    if [[ -n "${INSTALL_SH_URL:-}" ]]; then
+        echo "${INSTALL_SH_URL}"
+    elif [[ "$tag" == "latest" ]]; then
         echo "${GITHUB_RELEASE_BASE_URL}/latest/download/install.sh"
     else
         echo "${GITHUB_RELEASE_BASE_URL}/download/${tag}/install.sh"
@@ -310,6 +312,14 @@ run_upgrade_pipewire() {
 assert_state_schema() {
     local target="$1"
     docker exec -u odio "${CONTAINER_NAME}" /usr/bin/odioctl upgrade verify --expected-version "$target"
+}
+
+# EXPECT_VERSION: after an install, assert that version is the one that landed
+# (smoke test of a published release, where the tag asked for may be `latest`).
+assert_expected_version() {
+    [[ -n "${EXPECT_VERSION:-}" ]] || return 0
+    echo "=== Asserting the install landed on ${EXPECT_VERSION} ==="
+    assert_state_schema "${EXPECT_VERSION}"
 }
 
 # Assert the odio_progress callback fired on the captured upgrade output:
@@ -525,6 +535,8 @@ while [[ "${1:-}" == --* ]]; do
         echo "  Env vars:"
         echo "    PLATFORM           - Docker platform (e.g. linux/arm64, linux/arm/v7, linux/arm/v6)"
         echo "    BUILD_CACHE_FROM   - Registry cache ref for local builds (e.g. ghcr.io/b0bbywan/odios/test:buildcache)"
+        echo "    INSTALL_SH_URL     - install.sh URL for the install actions, instead of TAG's release asset"
+        echo "    EXPECT_VERSION     - After an install action, assert this version is the one installed"
         echo "    ODIOS_MIRROR_DIR   - Directory with the target TAG's release assets (archive, install.sh,"
         echo "                         manifest.json, SHA256SUMS), served in place of its GitHub release"
         echo ""
@@ -704,6 +716,7 @@ case "${ACTION}" in
     # Remaining args are forwarded as KEY=VAL env to install.sh (e.g.
     # INSTALL_MPD=N), used by scripts/build-baseline-amd64.sh variants.
     run_install "${BASELINE}" odio image "$@"
+    assert_expected_version
     echo "=== Done ==="
     ;;
 
@@ -711,6 +724,7 @@ case "${ACTION}" in
     mirror_start "${1:-latest}"
     start_container
     run_install "${1:-latest}"
+    assert_expected_version
     echo "=== Done ==="
     ;;
 
@@ -721,6 +735,7 @@ case "${ACTION}" in
     mirror_start "${BASELINE}"
     start_container
     run_install_as_other_user "${BASELINE}" "$@"
+    assert_expected_version
     echo "=== Done ==="
     ;;
 

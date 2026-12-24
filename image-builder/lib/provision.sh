@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # provision.sh — Download odios release and run Ansible inside chroot
 
-provision_image() {
+download_release_archive() {
     local rootfs="$1"
     local version="$2"
 
@@ -45,9 +45,40 @@ provision_image() {
     else
         log_warn "No SHA256SUMS in release '${version}', archive not verified"
     fi
+}
+
+# A local archive must match the SHA256SUMS next to it: no warn-only path,
+# the build that made the archive always writes one.
+use_local_archive() {
+    local archive="$1" dest="$2"
+    local sums expected actual
+    sums="$(dirname "$archive")/SHA256SUMS"
+    [[ -f "$archive" ]] || { log_error "Archive not found: ${archive}"; exit 1; }
+    [[ -f "$sums" ]] || { log_error "No SHA256SUMS next to ${archive}"; exit 1; }
+    expected=$(awk -v n="$(basename "$archive")" '$2 == n {print $1}' "$sums")
+    actual=$(sha256sum "$archive" | cut -d' ' -f1)
+    if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+        log_error "Archive does not match SHA256SUMS"
+        exit 1
+    fi
+    cp "$archive" "$dest"
+    log_info "Archive checksum verified"
+}
+
+provision_image() {
+    local rootfs="$1"
+    local version="$2"
+    local archive="${3:-}"
+
+    if [[ -n "$archive" ]]; then
+        log_info "Using local odios archive: ${archive}"
+        use_local_archive "$archive" "$rootfs/tmp/odios.tar.gz"
+    else
+        download_release_archive "$rootfs" "$version"
+    fi
     if ! tar tzf "$rootfs/tmp/odios.tar.gz" &>/dev/null; then
         rm -f "$rootfs/tmp/odios.tar.gz"
-        log_error "Downloaded file is not a valid tar.gz archive"
+        log_error "Release archive is not a valid tar.gz"
         exit 1
     fi
 

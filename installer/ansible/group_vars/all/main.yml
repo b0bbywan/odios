@@ -7,8 +7,9 @@ odio_gpg: "https://apt.odio.love/key.gpg"
 gpg_file: "/usr/share/keyrings/odio.gpg"
 # Pre-release channel, pinned at priority 50: never pulled by apt upgrade,
 # installable on demand with `apt install <pkg>/testing`. On by default for
-# pr-* builds, whose odio_version is a git-describe (2026.9.0b1-20-g7c1f6c4).
-odio_testing_repo: "{{ odio_version is search('-[0-9]+-g[0-9a-f]+$') }}"
+# PR builds, whose odio_version is a git-describe (2026.9.0b1-20-g7c1f6c4),
+# and for alphas (2027.2.0a1).
+odio_testing_repo: "{{ odio_version is search('(-[0-9]+-g[0-9a-f]+|^[0-9]+[.][0-9]+[.][0-9]+a[0-9]+)$') }}"
 
 odio_version: "unknown"
 
