@@ -116,7 +116,7 @@ curl -fsSL https://github.com/b0bbywan/odios/releases/latest/download/install.sh
 | `INSTALL_TIDAL`          | `Y`           | upmpdcli Tidal plugin (sign in from the settings page)       |
 | `INSTALL_UPNPWEBRADIOS`  | `Y`           | upmpdcli web radio plugins (Radio Browser, Radio Paradise, …) |
 | `INSTALL_BRANDING`       | `Y`           | odio login banner (`odio-motd`, `.hushlogin`) |
-| `ODIOS_VERSION`          | `latest`      | Version to install (`pr-2`, `2026.3.0`, …) |
+| `ODIOS_VERSION`          | `latest`      | Version to install (`2026.3.0`, `2026.3.0b1`, …) |
 
 ### Specific version or pre-release
 
@@ -128,9 +128,6 @@ ODIOS_VERSION=2026.3.0 curl -fsSL https://github.com/b0bbywan/odios/releases/dow
 
 # Beta
 ODIOS_VERSION=2026.3.0b1 curl -fsSL https://github.com/b0bbywan/odios/releases/download/2026.3.0b1/install.sh | bash
-
-# PR pre-release
-ODIOS_VERSION=pr-5 curl -fsSL https://github.com/b0bbywan/odios/releases/download/pr-5/install.sh | bash
 ```
 
 ## Upgrading
@@ -320,7 +317,7 @@ mypy                                 # type-check (config: pyproject.toml)
 ### Run the playbook directly
 
 ```bash
-./tests/test.sh               # pull image from GHCR + run playbook (ansible installed via pip)
+./tests/test.sh               # run playbook (ansible installed via pip) in the branch's GHCR image, built locally when there is none
 ./tests/test.sh rerun         # re-run playbook without restarting the container
 ./tests/test.sh test-disable  # run playbook, then disable.yml as odioctl does, assert they are stopped
 ./tests/test.sh rerun-disable # re-run disable.yml (idempotence)
@@ -335,13 +332,13 @@ Tests `install.sh` from a GitHub release inside a systemd container:
 
 ```bash
 # As user odio (sudo) — standard user case
-./tests/test.sh install pr-5
+./tests/test.sh install 2026.3.0
 
 # As root with TARGET_USER=odio — system installation case
-./tests/test.sh install-root pr-5
+./tests/test.sh install-root 2026.3.0
 
 # As bob (NOPASSWD sudoer) with TARGET_USER=odio — second-admin case
-./tests/test.sh install-as-other-user pr-5
+./tests/test.sh install-as-other-user 2026.3.0
 
 # Against the latest stable release
 ./tests/test.sh install latest
@@ -350,8 +347,17 @@ Tests `install.sh` from a GitHub release inside a systemd container:
 The `--build` flag works with all actions:
 
 ```bash
-./tests/test.sh --build install pr-5
+./tests/test.sh --build install latest
 ```
+
+To test this checkout instead of a published release, build its release assets and serve them through the local release mirror (`tests/mirror/`). With `ODIOS_MIRROR_DIR` set, the test container resolves `github.com` to the mirror, which answers for the given tag and relays everything else to GitHub. `install.sh` runs unchanged. A `pr-*` tag expects the archive to be named `odio-dev.tar.gz`:
+
+```bash
+./scripts/build-release-archive.sh --name odio-dev.tar.gz --output output
+ODIOS_MIRROR_DIR=output ./tests/test.sh --build install pr-0
+```
+
+This is what CI does on pull requests: no release is published for a PR.
 
 ### Service verification
 
@@ -368,13 +374,13 @@ mpc status
 Install one version in a fresh container, then upgrade it to another. First arg = the version to start from (acts as the existing odios install), second arg = the version to upgrade to:
 
 ```bash
-# install 2026.4.2b1, then upgrade it to pr-X
-./tests/test.sh upgrade 2026.4.2b1 pr-X
+# install 2026.4.2b1, then upgrade it to this checkout (assets built as above)
+ODIOS_MIRROR_DIR=output ./tests/test.sh upgrade 2026.4.2b1 pr-0
 ```
 
 ### Upgrade testing (CI)
 
-The `test-upgrade` job in `release.yml` validates that an existing odios install can be upgraded to the PR's version via `curl | bash`. To match the real-world semantic (an odios system is already running on a Pi when the user upgrades), the test uses **pre-provisioned baseline Docker images** rather than a fresh install of the baseline.
+The `test-upgrade` job in `integration-tests.yml` validates that an existing odios install can be upgraded to the PR's version, served by the release mirror. To match the real-world semantic (an odios system is already running on a Pi when the user upgrades), the test uses **pre-provisioned baseline Docker images** rather than a fresh install of the baseline.
 
 The matrix exercises four paths against several baseline tags:
 
@@ -386,7 +392,7 @@ The matrix exercises four paths against several baseline tags:
 - **`upgrade-from-image-pipewire`**: upgrades a PipeWire baseline with its own odioctl. Asserts that the `pipewire-pulse.conf` odios used to deploy is gone.
 - **`upgrade-from-image-fetch-as-other-user`** — same as `fetch`, but invoked by a non-`target_user` sudoer (member of `users` + `odio`). Validates that the group permissions on `/var/lib/odio/state.json` actually let a second admin trigger the upgrade.
 
-Baseline tags + runners are listed inline in `release.yml`'s matrix (no repo variable). Each entry consumes `ghcr.io/b0bbywan/odios/test-baseline:<TAG>-<arch>`.
+Baseline tags + runners are listed inline in that job's matrix (no repo variable). Each entry consumes `ghcr.io/b0bbywan/odios/test-baseline:<TAG>-<arch>`.
 
 **arm64 baselines** (built from the published SD image):
 

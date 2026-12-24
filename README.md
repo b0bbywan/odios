@@ -8,7 +8,7 @@
   <p align="center">
     <a href="https://github.com/b0bbywan/odios/releases"><img src="https://img.shields.io/github/v/release/b0bbywan/odios?include_prereleases" alt="Release" /></a>
     <a href="https://github.com/b0bbywan/odios/blob/main/LICENSE"><img src="https://img.shields.io/github/license/b0bbywan/odios" alt="License" /></a>   
-    <a href="https://github.com/b0bbywan/odios/actions/workflows/release.yml"><img src="https://github.com/b0bbywan/odios/actions/workflows/release.yml/badge.svg" alt="Build" /></a>
+    <a href="https://github.com/b0bbywan/odios/actions/workflows/checks.yml"><img src="https://github.com/b0bbywan/odios/actions/workflows/checks.yml/badge.svg" alt="Checks" /></a>
     <a href="https://github.com/sponsors/b0bbywan"><img src="https://img.shields.io/github/sponsors/b0bbywan?label=Sponsor&logo=GitHub" alt="GitHub Sponsors" /></a>
     <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
     <a href="#contributors-"><img src="https://img.shields.io/badge/all_contributors-33-orange.svg?style=flat-square" alt="All Contributors" /></a>
