@@ -1,8 +1,8 @@
 name: Build test-baseline image
 
 # Manually-triggered workflow that builds a pushable Docker image used by
-# the upgrade test (`test-upgrade` in release.yml). Trigger once per
-# (baseline_tag, arch[, variant]) listed in release.yml's matrix.
+# the upgrade test (`test-upgrade` in integration-tests.yml). Trigger once per
+# (baseline_tag, arch[, variant]) listed in that job's matrix.
 #
 # arm64: converts the published SD-card image via img-to-docker.sh.
 # amd64: layers install.sh onto Dockerfile.test via build-baseline-amd64.sh

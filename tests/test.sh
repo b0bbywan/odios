@@ -600,7 +600,7 @@ ansible_extra_flags() {
 }
 
 # Direct playbook runs skip install.sh, which reads odio_version from the
-# build's VERSION file. Same git-describe as release.yml: the -N-g suffix is
+# build's VERSION file. Same git-describe as pull-request.yml: the -N-g suffix is
 # what turns odio_testing_repo on, needed while odioctl is a pre-release.
 odio_version_flag() {
     echo "-e odio_version=$(git describe --tags --long --always --match='[0-9][0-9][0-9][0-9].*')"
