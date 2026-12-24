@@ -1,0 +1,12 @@
+---
+- name: Cleanup before 2026.4.1rc1 (pulseaudio TCP server unused locally)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.4.1rc1', '<', version_type='pep440')
+  block:
+    - name: Remove shairport-sync pulseaudio TCP server setting
+      ansible.builtin.lineinfile:
+        path: "/home/{{ target_user }}/.config/shairport-sync/shairport-sync.conf"
+        regexp: '^\s*server\s*=\s*"127\.0\.0\.1"'
+        state: absent
+      become: "{{ become_for_target_user }}"
+      become_user: "{{ target_user }}"
+      notify: Restart shairport-sync
