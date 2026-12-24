@@ -1,0 +1,9 @@
+---
+- name: Cleanup before 2026.10.0b1 (odio-motd replaced by odioctl motd)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.10.0b1', '<', version_type='pep440')
+  block:
+    - name: Remove odio-motd script
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.local/bin/odio-motd"
+        state: absent
+      become: "{{ become_for_target_user }}"
