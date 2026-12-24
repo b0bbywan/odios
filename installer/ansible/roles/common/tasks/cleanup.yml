@@ -1,0 +1,9 @@
+---
+- name: Cleanup before 2026.10.0b3 (upmpdcli served from apt.odio.love)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.10.0b3', '<', version_type='pep440')
+  block:
+    - name: Remove upmpdcli apt sources
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/upmpdcli.sources
+        state: absent
+      become: true

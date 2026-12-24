@@ -6,11 +6,9 @@
   vars:
     scaffold_version: '2026.5.0b1'
 
-- name: Remove upmpdcli apt sources
-  ansible.builtin.file:
-    path: /etc/apt/sources.list.d/upmpdcli.sources
-    state: absent
-  become: true
+- name: Clean up after previous versions
+  ansible.builtin.include_tasks: cleanup.yml
+  when: ansible_role_name in odios_installed_role_versions
 
 - name: APT key setup
   when: ansible_role_name not in odios_prior_roles
