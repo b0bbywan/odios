@@ -1,0 +1,10 @@
+---
+- name: Cleanup before 2026.12.0rc1 (network sink left to odio-api)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.12.0rc1', '<', version_type='pep440')
+  block:
+    - name: Remove pipewire-pulse config
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.config/pipewire/pipewire-pulse.conf"
+        state: absent
+      become: "{{ become_for_target_user }}"
+      notify: Restart pipewire-pulse
