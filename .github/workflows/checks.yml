@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ludeeus/action-shellcheck@master
         with:
-          additional_files: 'installer/install.sh tests/test.sh image-builder/*.sh image-builder/lib/*.sh image-builder/files/*.sh scripts/*.sh'
+          additional_files: 'installer/install.sh tests/test.sh image-builder/*.sh image-builder/lib/*.sh image-builder/files/*.sh scripts/*.sh tests/mirror/*.sh'
           scandir: '.'
           severity: 'warning'
 
