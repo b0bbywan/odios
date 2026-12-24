@@ -1,0 +1,21 @@
+{
+	admin off
+}
+
+https://github.com {
+	tls /certs/github.com.crt /certs/github.com.key
+	log
+
+	# Never relay the target tag: a release of that name may exist upstream.
+	@target path /b0bbywan/odios/releases/download/{$MIRROR_TAG}/*
+	handle @target {
+		root * /srv
+		file_server
+	}
+
+	handle {
+		reverse_proxy https://github.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+}
