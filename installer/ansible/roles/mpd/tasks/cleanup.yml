@@ -1,0 +1,76 @@
+---
+- name: Cleanup before 2026.4.2b2 (mpDris2 packaged on apt.odio.love)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.4.2b2', '<', version_type='pep440')
+  block:
+    - name: Remove mpDris2 binary from /usr/local/bin
+      ansible.builtin.file:
+        path: /usr/local/bin/mpDris2
+        state: absent
+      become: true
+
+    - name: Remove mpDris2 systemd override directory
+      ansible.builtin.file:
+        path: /usr/lib/systemd/user/mpDris2.service.d
+        state: absent
+      become: true
+
+- name: Cleanup before 2026.5.0b3 (listeners owned by mpd.socket)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.5.0b3', '<', version_type='pep440')
+  block:
+    # A leftover bind_to_address/port double-binds against the socket unit.
+    - name: MPD config - drop network block
+      ansible.builtin.blockinfile:
+        path: "/home/{{ target_user }}/.config/mpd/mpd.conf"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK - network"
+        state: absent
+      become: "{{ become_for_target_user }}"
+      become_user: "{{ target_user }}"
+      notify: Restart mpd
+
+- name: Cleanup before 2026.7.0rc1 (mpDris2 renamed to mpd2mpris)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.7.0rc1', '<', version_type='pep440')
+  block:
+    - name: Disable mpDris2 service
+      ansible.builtin.include_tasks: "../../../tasks/systemd_disable_user.yml"
+      vars:
+        service_name: mpDris2.service
+
+    - name: Purge mpdris2 package
+      ansible.builtin.apt:
+        name:
+          - mpdris2
+        state: absent
+        purge: true
+      become: true
+      register: mpd_mpdris2_purge
+
+    # Until reloaded, the purged unit keeps its BusName and mpd2mpris.service won't load.
+    - name: Reload user manager after mpDris2 removal
+      ansible.builtin.systemd:
+        daemon_reload: true
+        scope: user
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ target_user_uid }}"
+      become: "{{ become_for_target_user }}"
+      become_user: "{{ target_user }}"
+      when:
+        - install_mode == "live"
+        - mpd_mpdris2_purge.changed
+
+    - name: Remove mpDris2 config dir
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.config/mpDris2"
+        state: absent
+      become: "{{ become_for_target_user }}"
+
+- name: Cleanup before 2026.10.0b1 (output block keyed on audioserver)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.10.0b1', '<', version_type='pep440')
+  block:
+    - name: MPD config - drop pulseaudio output block
+      ansible.builtin.blockinfile:
+        path: "/home/{{ target_user }}/.config/mpd/mpd.conf"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK - output pulseaudio"
+        state: absent
+      become: "{{ become_for_target_user }}"
+      become_user: "{{ target_user }}"
+      notify: Restart mpd
