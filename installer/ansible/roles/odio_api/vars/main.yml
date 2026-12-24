@@ -1,5 +1,5 @@
 ---
-odio_api_version: "2026.12.0rc1"
+odio_api_version: "2026.12.0rc2"
 odio_api_apt_version: "0.19.5"
 odio_api_label: "odio-api"
 odio_api_description: "Remote control API and web dashboard"

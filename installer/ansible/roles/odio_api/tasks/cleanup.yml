@@ -1,0 +1,29 @@
+---
+- name: Cleanup before 2026.11.0rc2 (pulse-tcp replaced by the odio-api network sink)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.11.0rc2', '<', version_type='pep440')
+  block:
+    - name: Disable pulse-tcp service
+      ansible.builtin.include_tasks: "../../../tasks/systemd_disable_user.yml"
+      vars:
+        service_name: pulse-tcp.service
+
+    - name: Remove pulse-tcp script
+      ansible.builtin.file:
+        path: /usr/local/bin/pulse-tcp.sh
+        state: absent
+      become: true
+
+    - name: Remove pulse-tcp service
+      ansible.builtin.file:
+        path: "/usr/lib/systemd/user/pulse-tcp.service"
+        state: absent
+      become: true
+
+- name: Cleanup before 2026.12.0rc1 (customServices no longer need the full list)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.12.0rc1', '<', version_type='pep440')
+  block:
+    - name: Remove odio-api systemd reference (conf.d/.default)
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.config/odio-api/conf.d/10-systemd.yml.default"
+        state: absent
+      become: "{{ become_for_target_user }}"
