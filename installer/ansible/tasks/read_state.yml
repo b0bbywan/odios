@@ -1,5 +1,5 @@
 ---
-# Sets odios_prior_roles, odios_prior_role_versions and odios_prior_features.
+# Sets odios_prior_roles, odios_prior_role_versions, odios_prior_features and odios_installed_role_versions.
 - name: Read existing state through odioctl
   ansible.builtin.command: odioctl state show
   register: _odios_state_show
@@ -64,8 +64,23 @@
   ansible.builtin.set_fact:
     odios_prior_features: "{{ _odios_existing_state.features | default([]) }}"
 
+# Releases up to 2026.4.0 wrote no state.json, only odios' apt source gives them away.
+- name: Look for an odios install without state
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/odio.sources
+  register: _odios_apt_source
+  when: not _odios_existing_state
+
+# Not blanked by --reinstall: what each role's cleanup.yml compares against.
+- name: Role versions actually installed
+  ansible.builtin.set_fact:
+    odios_installed_role_versions: >-
+      {{ dict(query('ansible.builtin.varnames', '^run_') | map('regex_replace', '^run_', '') | product(['2026.4.0']))
+         if (_odios_apt_source.stat | default({})).exists | default(false)
+         else odios_prior_role_versions }}
+
 # `odioctl upgrade apply --reinstall` sets this: blank the prior facts so every role runs
-# its first-install scaffold (and version-gated migrations) as if fresh.
+# its first-install scaffold as if fresh.
 - name: Force full scaffold (reinstall)
   ansible.builtin.set_fact:
     odios_prior_roles: []
