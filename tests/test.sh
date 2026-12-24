@@ -57,10 +57,36 @@ resolve_image() {
     fi
 }
 
+MIRROR="tests/mirror/mirror.sh"
+MIRROR_TAG=""
+
+# With ODIOS_MIRROR_DIR set, that directory stands in for TAG's release on
+# github.com; every other download still reaches the real GitHub.
+mirror_start() {
+    [[ -n "${ODIOS_MIRROR_DIR:-}" ]] || return 0
+    local tag="$1" archive f
+    [[ "$tag" != latest ]] || {
+        echo "ERROR: ODIOS_MIRROR_DIR needs an explicit TAG, not latest" >&2
+        exit 1
+    }
+    [[ "$tag" == pr-* ]] && archive="odio-dev.tar.gz" || archive="odio-${tag}.tar.gz"
+    for f in "$archive" install.sh manifest.json SHA256SUMS; do
+        [[ -f "${ODIOS_MIRROR_DIR}/${f}" ]] || {
+            echo "ERROR: ODIOS_MIRROR_DIR=${ODIOS_MIRROR_DIR}: missing ${f}" >&2
+            exit 1
+        }
+    done
+    echo "=== Starting release mirror for ${tag} (${ODIOS_MIRROR_DIR}) ==="
+    "$MIRROR" start "${ODIOS_MIRROR_DIR}" "$tag"
+    MIRROR_TAG="$tag"
+}
+
 start_container() {
     resolve_image
 
     local pflags; pflags=$(platform_flags)
+    local mflags=()
+    [[ -n "${MIRROR_TAG}" ]] && mflags=(--add-host "github.com:$("$MIRROR" ip)")
     echo "=== Starting container with systemd${PLATFORM:+ ($PLATFORM)} ==="
     docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
     # shellcheck disable=SC2086
@@ -71,10 +97,18 @@ start_container() {
       --user root \
       -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
       ${pflags} \
+      "${mflags[@]}" \
       "${REMOTE_IMAGE}"
 
     echo "=== Waiting for container ==="
     sleep 3
+
+    if [[ -n "${MIRROR_TAG}" ]]; then
+        echo "=== Trusting the release mirror CA ==="
+        docker cp -q "$("$MIRROR" ca)" \
+            "${CONTAINER_NAME}:/usr/local/share/ca-certificates/odios-test-mirror.crt"
+        docker exec "${CONTAINER_NAME}" update-ca-certificates
+    fi
 }
 
 install_sh_url() {
@@ -479,6 +513,8 @@ while [[ "${1:-}" == --* ]]; do
         echo ""
         echo "  Env vars:"
         echo "    PLATFORM           - Docker platform (e.g. linux/arm64, linux/arm/v7, linux/arm/v6)"
+        echo "    ODIOS_MIRROR_DIR   - Directory with the target TAG's release assets (archive, install.sh,"
+        echo "                         manifest.json, SHA256SUMS), served in place of its GitHub release"
         echo ""
         echo "  test               - Pull/build + start + run playbook directly (default)"
         echo "  shell              - Shell into running container"
@@ -644,12 +680,14 @@ case "${ACTION}" in
 
   clean)
     docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
+    "$MIRROR" stop
     echo "Cleaned."
     ;;
 
   install)
     BASELINE="${1:-latest}"
     shift || true
+    mirror_start "${BASELINE}"
     start_container
     # Remaining args are forwarded as KEY=VAL env to install.sh (e.g.
     # INSTALL_MPD=N), used by scripts/build-baseline-amd64.sh variants.
@@ -658,6 +696,7 @@ case "${ACTION}" in
     ;;
 
   install-root)
+    mirror_start "${1:-latest}"
     start_container
     run_install "${1:-latest}"
     echo "=== Done ==="
@@ -667,6 +706,7 @@ case "${ACTION}" in
   install-as-other-user)
     BASELINE="${1:-latest}"
     shift || true
+    mirror_start "${BASELINE}"
     start_container
     run_install_as_other_user "${BASELINE}" "$@"
     echo "=== Done ==="
@@ -695,6 +735,7 @@ case "${ACTION}" in
     BASELINE="${1:?baseline tag required (e.g. 2026.4.0rc3)}"
     TARGET="${2:?target tag required (e.g. pr-42 or 2026.4.1rc2)}"
 
+    mirror_start "${TARGET}"
     start_container
 
     echo "=== [upgrade] Installing baseline ${BASELINE} (image mode) ==="
@@ -734,6 +775,7 @@ EOF
         exit 1
     fi
 
+    mirror_start "${TARGET}"
     start_container
 
     # Pre-odioctl units can't be pinned to TARGET: they follow odio.love/manifest.json,
