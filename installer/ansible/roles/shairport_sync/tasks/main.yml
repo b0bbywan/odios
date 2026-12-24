@@ -1,11 +1,4 @@
 ---
-# odios_role_pre_scaffold: true on installs predating the pulseaudio TCP server
-# setting removal (shairport_sync 2026.4.1rc1).
-- name: Resolve prior role version
-  ansible.builtin.include_tasks: "../../../tasks/resolve_prior_version.yml"
-  vars:
-    scaffold_version: '2026.4.1rc1'
-
 - name: Shairport-sync install and config scaffolding (first install)
   when: ansible_role_name not in odios_prior_roles
   block:
@@ -44,6 +37,10 @@
     conf_owner: "{{ target_user }}"
     conf_group: "{{ target_user }}"
     conf_mode: '0600'
+
+- name: Clean up after previous versions
+  ansible.builtin.include_tasks: cleanup.yml
+  when: ansible_role_name in odios_installed_role_versions
 
 - name: Configure shairport-sync name
   ansible.builtin.lineinfile:
@@ -89,18 +86,6 @@
   become: "{{ become_for_target_user }}"
   become_user: "{{ target_user }}"
   notify: Restart shairport-sync
-
-- name: Remove legacy shairport-sync pulseaudio TCP server setting
-  ansible.builtin.lineinfile:
-    path: "/home/{{ target_user }}/.config/shairport-sync/shairport-sync.conf"
-    regexp: '^\s*server\s*=\s*"127\.0\.0\.1"'
-    state: absent
-  become: "{{ become_for_target_user }}"
-  become_user: "{{ target_user }}"
-  notify: Restart shairport-sync
-  when:
-    - ansible_role_name in odios_prior_roles
-    - odios_role_pre_scaffold | bool
 
 - name: Configure shairport-sync application name
   ansible.builtin.lineinfile:
