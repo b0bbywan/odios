@@ -1,0 +1,13 @@
+---
+- name: Cleanup before 2026.10.0b1 (fbrowser-kiosk replaced by odio-kiosk)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.10.0b1', '<', version_type='pep440')
+  block:
+    # dpkg owns neither the user config nor the enable symlink.
+    - name: Remove fbrowser-kiosk leftovers
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/home/{{ target_user }}/.config/fbrowser-kiosk"
+        - "/home/{{ target_user }}/.config/systemd/user/default.target.wants/odio-screen.service"
+      become: "{{ become_for_target_user }}"

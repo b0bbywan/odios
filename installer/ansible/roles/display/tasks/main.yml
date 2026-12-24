@@ -11,6 +11,10 @@
     fail_msg: "display needs {{ display_archs | join(' or ') }}, this system is {{ display_dpkg_arch.stdout }}"
     quiet: true
 
+- name: Clean up after previous versions
+  ansible.builtin.include_tasks: cleanup.yml
+  when: ansible_role_name in odios_installed_role_versions
+
 # A user manager already up keeps its old group list: on a live install the
 # membership only takes effect on target_user's next login (or reboot).
 - name: Ensure user in display groups
@@ -45,17 +49,6 @@
     - install_mode == "live"
     - display_apt.changed
   register: display_apt
-
-# odio-kiosk replaces fbrowser-kiosk, but dpkg owns neither the old user
-# config nor the enable symlink odio-screen.service left behind.
-- name: Remove fbrowser-kiosk leftovers
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - "/home/{{ target_user }}/.config/fbrowser-kiosk"
-    - "/home/{{ target_user }}/.config/systemd/user/default.target.wants/odio-screen.service"
-  become: "{{ become_for_target_user }}"
 
 - name: Create odio-kiosk config directory
   ansible.builtin.file:
