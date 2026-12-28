@@ -1,6 +1,6 @@
 ---
-mpd_discplayer_version: "2026.12.0rc2"
-mpd_discplayer_apt_version: "0.10.0"
+mpd_discplayer_version: "2026.12.1rc1"
+mpd_discplayer_apt_version: "0.11.1"
 mpd_discplayer_label: "CD & USB player"
 mpd_discplayer_description: "Plays a CD or USB drive as soon as it is inserted"
 mpd_discplayer_group: "Playback"
