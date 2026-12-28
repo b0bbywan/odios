@@ -74,3 +74,35 @@
       become: "{{ become_for_target_user }}"
       become_user: "{{ target_user }}"
       notify: Restart mpd
+
+- name: Cleanup before 2026.12.1rc1 (odio home icon links to /ui, myMPD 27 dropped /browse)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.12.1rc1', '<', version_type='pep440')
+  block:
+    - name: Remove odio UI redirect page
+      ansible.builtin.file:
+        path: "/home/{{ target_user }}/.config/mympd/pics/odio.html"
+        state: absent
+      become: "{{ become_for_target_user }}"
+
+    # Otherwise mympd.yml's first setup writes home_list.
+    - name: Point odio home icon to /ui
+      when:
+        - install_mympd | bool
+        - "'mympd' in odios_prior_features"
+        - odios_installed_role_versions[ansible_role_name] is version('2026.10.0b1', '>=', version_type='pep440')
+      block:
+        # myMPD rewrites state/ on shutdown: stop it before editing.
+        - name: Stop mympd before rewriting home icon link
+          ansible.builtin.include_tasks: "../../../tasks/systemd_stop_user.yml"
+          vars:
+            service_name: mympd.service
+
+        - name: Rewrite odio home icon link
+          ansible.builtin.replace:
+            path: "/home/{{ target_user }}/.config/mympd/state/home_list"
+            regexp: '"browse/pics/odio\.html"'
+            replace: '"/ui"'
+          become: "{{ become_for_target_user }}"
+          # Stopped above: always restart.
+          changed_when: true
+          notify: Restart mympd
