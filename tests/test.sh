@@ -316,15 +316,20 @@ assert_state_schema() {
 
 # Leftovers every baseline carries or predates, including those without state.json.
 assert_cleanup() {
-    local path
+    local path mympd=/home/odio/.config/mympd
     for path in /etc/apt/sources.list.d/upmpdcli.sources \
                 /etc/apt/preferences.d/odio-testing \
-                /usr/local/bin/pulse-tcp.sh /usr/lib/systemd/user/pulse-tcp.service; do
+                /usr/local/bin/pulse-tcp.sh /usr/lib/systemd/user/pulse-tcp.service \
+                "${mympd}/pics/odio.html"; do
         if docker exec "${CONTAINER_NAME}" test -e "${path}"; then
             echo "ERROR: ${path} still there after the upgrade" >&2
             exit 1
         fi
     done
+    if docker exec "${CONTAINER_NAME}" grep -qs 'browse/pics/odio\.html' "${mympd}/state/home_list"; then
+        echo "ERROR: ${mympd}/state/home_list still links to odio.html after the upgrade" >&2
+        exit 1
+    fi
 }
 
 # EXPECT_VERSION: after an install, assert that version is the one that landed
