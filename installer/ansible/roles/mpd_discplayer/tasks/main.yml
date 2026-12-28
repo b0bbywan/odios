@@ -159,14 +159,14 @@
     group: audio
   become: true
 
-- name: Create empty .mpdignore in disc-cuer
+# An empty .mpdignore ignores nothing.
+- name: Hide the disc-cuer cache from the MPD library
   ansible.builtin.copy:
-    content: ""
+    content: "*\n"
     dest: "{{ mpd_music_directory }}/.disc-cuer/.mpdignore"
     mode: '0644'
     owner: "{{ target_user }}"
     group: audio
-    force: false
   become: true
 
 - name: Enable mpd-discplayer service
