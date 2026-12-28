@@ -116,6 +116,7 @@
     name: "mpd-discplayer>={{ mpd_discplayer_apt_version }}"
     state: present
     install_recommends: false
+    autoremove: true
   become: true
   notify: Restart mpd-discplayer
 
