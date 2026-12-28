@@ -153,6 +153,8 @@ jobs:
           #                   sudo-based odio-upgrade.service — what exercises
           #                   the cleanup and the switch to the %odioctl group
           #   - 2026.9.0b1  : first odioctl release → odioctl-to-odioctl upgrade
+          #   - 2026.10.0b3 : home_list kept on upgrade, its odio link migrated by
+          #                   the mpd cleanup
           #   - pr-121      : pipewire variant, first build whose image-mode
           #                   pipewire install works
           # `upgrade-from-image-fetch` curls the last published odio_upgrade.py
@@ -263,6 +265,12 @@ jobs:
             runner: ubuntu-24.04
             arch: amd64
             baseline_tag: "2026.9.0b1"
+            test_action: upgrade-from-image-systemctl
+          # Live, so the mpd cleanup really stops and restarts mympd.
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            arch: amd64
+            baseline_tag: "2026.10.0b3"
             test_action: upgrade-from-image-systemctl
           # Component enabled on an odio already at the target: the apply that
           # installs qbzd must re-run odio_api so its service list follows.
