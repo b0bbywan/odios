@@ -72,22 +72,8 @@
 - name: MyMPD initial state (first setup)
   when: mpd_mympd_first_setup | bool
   block:
-    # Served by myMPD at /browse/pics/odio.html. The home_list icon points there
-    # with a relative URL so the page loads on the same host the client used to
-    # reach myMPD; its inline JS then redirects to <that-host>:8018/ui. Avoids
-    # baking the build machine's IP (ansible_default_ipv4) into home_list on Pi
-    # image flows, and stays mDNS-independent (works on mobile clients).
-    - name: Deploy odio UI redirect page
-      ansible.builtin.copy:
-        src: odio.html
-        dest: "/home/{{ target_user }}/.config/mympd/pics/odio.html"
-        owner: "{{ target_user }}"
-        group: "{{ target_user }}"
-        mode: '0644'
-      become: "{{ become_for_target_user }}"
-
     # Referenced by home_list's image field as "odio-logo.png" — myMPD's
-    # getImageUri resolves bare names against /browse/pics/thumbs/ (cf
+    # getImageUri resolves bare names against /pics/thumbs/ (cf
     # htdocs/js/images.js).
     - name: Deploy odio home icon logo
       ansible.builtin.copy:
