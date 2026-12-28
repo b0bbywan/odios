@@ -7,3 +7,12 @@
         path: /etc/apt/sources.list.d/upmpdcli.sources
         state: absent
       become: true
+
+- name: Cleanup before 2026.12.1rc1 (testing repo no longer pinned)
+  when: odios_installed_role_versions[ansible_role_name] is version('2026.12.1rc1', '<', version_type='pep440')
+  block:
+    - name: Remove odio testing apt pin
+      ansible.builtin.file:
+        path: /etc/apt/preferences.d/odio-testing
+        state: absent
+      become: true

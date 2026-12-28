@@ -318,6 +318,7 @@ assert_state_schema() {
 assert_cleanup() {
     local path
     for path in /etc/apt/sources.list.d/upmpdcli.sources \
+                /etc/apt/preferences.d/odio-testing \
                 /usr/local/bin/pulse-tcp.sh /usr/lib/systemd/user/pulse-tcp.service; do
         if docker exec "${CONTAINER_NAME}" test -e "${path}"; then
             echo "ERROR: ${path} still there after the upgrade" >&2
