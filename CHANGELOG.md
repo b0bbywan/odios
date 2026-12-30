@@ -2,6 +2,21 @@
 
 Notable changes per release. Full notes, install commands and credits on [GitHub releases](https://github.com/b0bbywan/odios/releases).
 
+## [2026.12.1rc1](https://github.com/b0bbywan/odios/releases/tag/2026.12.1rc1) - 2026-12-30
+
+- Webradios: search Radio Browser from the CD & USB player web UI, with filters, saved webradios listed first
+- Releases are now immutable: tested first, then published once with all their assets, SD images included
+- Pull requests from forks now run the full install and upgrade tests, which no longer need a published release
+- Fixed: discs already played still showing up in the MPD library, through the CD cache (`.disc-cuer`) (#98)
+- Fixed: discs played without metadata and webradios unavailable when mpd-discplayer started before MPD
+- Fixed: wrong tags on a disc that looks like another one in MusicBrainz
+- Fixed: missing covers for some discs on 32-bit systems
+- Fixed: unplugging a USB drive could also remove the tracks of another one with a similar name from the queue
+- Fixed: odio link on the myMPD home, when opened from the dashboard and with myMPD 27
+- Updates:
+  - mpd-discplayer 0.11.1: webradio search, no longer needs libdiscid
+  - myMPD 27.0.0
+
 ## [2026.12.0rc1](https://github.com/b0bbywan/odios/releases/tag/2026.12.0rc1) - 2026-12-24
 
 - CD & USB player web UI, opened from the dashboard: current song with its cover, play, pause, skip, stop and eject discs and USB drives, play a stream URL

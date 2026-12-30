@@ -4,7 +4,7 @@
     </a>   
   </p>
   <h1 align="center">odios</h1>
-  <p align="center"><em>Turns a Raspberry Pi or any Debian-based Linux into a multi-source audio streamer.</em></p>
+  <p align="center"><em>Turns a Raspberry Pi, Debian 13 or Ubuntu 26.04 machine into a multi-source audio streamer.</em></p>
   <p align="center">
     <a href="https://github.com/b0bbywan/odios/releases"><img src="https://img.shields.io/github/v/release/b0bbywan/odios?include_prereleases" alt="Release" /></a>
     <a href="https://github.com/b0bbywan/odios/blob/main/LICENSE"><img src="https://img.shields.io/github/license/b0bbywan/odios" alt="License" /></a>   
@@ -41,7 +41,7 @@
     <a href="https://starlight.astro.build/"><img src="https://img.shields.io/badge/Starlight-7C3AED" alt="Starlight" /></a>
   </p> 
 
-# Open-source audiophile distribution for Debian/Ubuntu and Raspberry Pi with native Home Assistant integration.
+# Open-source audiophile distribution for Debian 13, Ubuntu 26.04 and Raspberry Pi with native Home Assistant integration.
 
 odios turns a €35 Raspberry Pi into what commercial streamers sell for €300–500: Bluetooth A2DP (in & out), AirPlay, Spotify Connect, Qobuz Connect, Snapcast multi-room, UPnP/DLNA, CD playback with metadata — all in one box, controlled from a web app or a physical remote, and managed from a settings page, no SSH, account or subscription required. Other PCs running PulseAudio or PipeWire can also stream directly to it over the network, making it a true whole-home audio sink.
 
@@ -76,27 +76,27 @@ Full Home Assistant integration included — odios nodes appear as native media 
 └─────────────────────────────────────────────────────┘
 ```
 
-Most service run as **systemd user services** — no root daemons, full per-user isolation.
+Most services run as **systemd user services** — no root daemons, full per-user isolation.
 
 ## Components
 
 | Component | Role | Session |
 |-----------|------|---------|
-| [go-odio-api](https://github.com/b0bbywan/go-odio-api) | REST API + embedded UI, bridges systemd / PulseAudio / MPRIS (incl. TrackList queue) / D-Bus / Bluetooth Speaker, reads physical remotes (infrared, HDMI-CEC, GPIO buttons) | user |
+| [go-odio-api](https://github.com/b0bbywan/go-odio-api) | REST API + embedded UI, bridges systemd / PulseAudio / MPRIS (incl. TrackList queue) / D-Bus / Bluetooth Speaker, reads physical remotes (infrared, HDMI-CEC, GPIO buttons), serves the web apps of local services under `/apps/`, toggles mono output and the network sink | user |
 | [odioctl](https://github.com/b0bbywan/odioctl) | Settings page (proxied by odio-api at `/ui/admin/`) and CLI: upgrades, optional components, DAC overlay, Tidal / Qobuz Connect sign-in, reboot | user |
-| [odio-kiosk](https://github.com/b0bbywan/odio-framebuffer-ui) | Web dashboard on an attached screen (QtWebEngine 6, Chromium 122), optional, off by default, experimental, amd64/arm64 only | user |
-| [go-mpd-discplayer](https://github.com/b0bbywan/go-mpd-discplayer) | Automatic CD/USB playback with metadata via MPD | user |
-| [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio) *(or [PipeWire](https://pipewire.org/), `AUDIOSERVER=pipewire`, experimental)* | Central audio server, routes all sources to the DAC output — other PCs running PulseAudio or PipeWire can stream to it over the network via TCP/Zeroconf (wired connections only) | user |
+| [odio-kiosk](https://github.com/b0bbywan/odio-framebuffer-ui) | Web dashboard on an attached screen (QtWebEngine 6), optional, off by default, experimental, amd64/arm64 only | user |
+| [go-mpd-discplayer](https://github.com/b0bbywan/go-mpd-discplayer) | Automatic CD/USB playback with metadata via MPD, with a web UI (`:8018/apps/discplayer/`) to control playback, eject, play a stream URL, search web radios on Radio Browser and save them | user |
+| [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio) *(or [PipeWire](https://pipewire.org/), `AUDIOSERVER=pipewire`, experimental)* | Central audio server, routes all sources to the DAC output — other PCs running PulseAudio or PipeWire can stream to it over the network via TCP/Zeroconf (wired connections only). The network sink is run by odio-api; with PulseAudio it only accepts loopback and private subnets | user |
 | [MPD](https://www.musicpd.org/) | Music Player Daemon (network, CD/USB) | user |
 | [mpd2mpris](https://github.com/b0bbywan/mpd2mpris) | MPRIS bridge for MPD with CUE and remote cover art support | user |
-| [myMPD](https://github.com/jcorporation/myMPD) | Web UI for MPD (default port 8080) | user |
+| [myMPD](https://github.com/jcorporation/myMPD) | Web UI for MPD, served by odio-api at `:8018/apps/mympd/` | user |
 | Shairport Sync | AirPlay receiver | user |
 | [Spotifyd](https://github.com/Spotifyd/spotifyd) | Spotify Connect receiver | user |
 | [qbzd](https://github.com/vicrodh/qbz) | Qobuz Connect endpoint — optional, off by default, experimental | user |
 | [Snapcast](https://github.com/snapcast/snapcast) | Multi-room audio client | user |
 | [Snapclientmpris](https://github.com/b0bbywan/snapclientmpris) | MPRIS bridge for snapclient | user |
 | [upmpdcli](https://www.lesbonscomptes.com/upmpdcli/) | UPnP/DLNA renderer, with Qobuz, Tidal and web-radio plugins | user |
-| [Bluetooth](https://bluez.github.io/) | A2DP sink with automatic pairing, plus audio output to Bluetooth speakers/headphones | system |
+| [Bluetooth](https://bluez.github.io/) | A2DP sink with automatic pairing, plus audio output to Bluetooth speakers/headphones, aptX and aptX HD with PulseAudio | system |
 
 ## Installation
 
@@ -114,7 +114,9 @@ The fastest way to get started on a Raspberry Pi: flash a pre-built image with R
 
 See [image-builder/README.md](image-builder/README.md) for details and manual flashing options.
 
-### Any Debian/Ubuntu system (installer)
+### Existing system (installer)
+
+Requires Debian 13, Ubuntu 26.04 or Raspberry Pi OS (Trixie), with Python 3.12+. Older Debian and Ubuntu releases are not supported.
 
 ```bash
 curl -fsSL https://github.com/b0bbywan/odios/releases/latest/download/install.sh | bash
@@ -151,16 +153,16 @@ To check `install.sh` before running it, download it, verify it the same way, th
 Every odio node serves a settings page at `http://<odio-host>:8018/ui/admin/`, also linked from the odio dashboard header. No SSH, no config file to edit:
 
 - **Upgrades** — shows when a new release is available and applies it, then reports when it is done
-- **Components** — add or drop services on a node already in use (e.g. Qobuz Connect); new optional services ship this way
+- **Components** — add or drop services on a node already in use (e.g. Qobuz Connect); new optional services ship this way. Dropping one stops its services, its packages and config are kept
 - **Tidal & Qobuz Connect sign-in** — the page hands you the sign-in link, you open it, and the service is connected
-- **DAC** — pick the sound card overlay on a Raspberry Pi
+- **DAC** — pick the sound card overlay on a Raspberry Pi (Audio HAT section), **Reset** gives the Pi's own audio back
 - **Reboot** the node
 
 The page updates itself as things happen, no reload. It is served by `odioctl web` on a local unix socket, proxied by odio-api, and socket-activated so it only starts on the first connection.
 
 ## Remote control
 
-On headless and image installs, odio reads infrared receivers, GPIO buttons and HDMI-CEC adapters (your TV remote) out of the box. Media keys drive play/pause, next/previous, volume and mute on the active player, with no client involved. Bluetooth and USB remotes are opt-in, named in `input.devices` in the odio-api config. Handled devices are grabbed, so their keys reach odio only. The dashboard footer shows the remotes being read. See [Remote controls](https://docs.odio.love/control/remote/).
+On headless and image installs, odio reads infrared receivers, GPIO buttons and HDMI-CEC adapters (your TV remote) out of the box. Media keys drive play/pause, next/previous, volume and mute on the active player, with no client involved. Bluetooth and USB remotes are opt-in, named in `input.devices` in the odio-api config. Handled devices are grabbed, so their keys reach odio only. A key can also be bound to an `event` action, published by odio-api for your own automations. The dashboard footer shows the remotes being read. See [Remote controls](https://docs.odio.love/control/remote/).
 
 ## Upgrading
 
@@ -168,7 +170,7 @@ Each install ships [odioctl](https://github.com/b0bbywan/odioctl), the tool behi
 
 ```bash
 odioctl upgrade apply                     # upgrade to the latest reported version
-odioctl upgrade apply --version 2026.5.0  # target a specific version
+odioctl upgrade apply --version <version> # target a specific version
 odioctl upgrade apply --reinstall         # re-run every role in full (repair a broken install)
 odioctl upgrade apply --progress          # emit structured progress events for odio-api
 ```
@@ -205,7 +207,7 @@ Upgrading from 2026.7.0rc2 or earlier: the command on those nodes is still `odio
 | **Qobuz** | ✅ Included (via upmpdcli), plus optional Qobuz Connect (qbzd, experimental) | 💰 Premium only |
 | **Tidal / Tidal Connect** | ✅ Included (via upmpdcli) | 💰 Premium only |
 | **UPnP/DLNA** | ✅ Included | ✅ Included |
-| **Web radios** | ✅ Included (upmpdcli + myMPD) | ✅ Included |
+| **Web radios** | ✅ Included: CD & USB player and upmpdcli (Radio Browser), myMPD (WebradioDB) | ✅ Included |
 | **Multi-room** | ✅ Included (Snapcast) | 💰 Premium only |
 | **CD playback** | ✅ Included with metadata | 💰 Premium only |
 | **Network audio sink** | ✅ PulseAudio/PipeWire TCP (wired) | ❌ Not supported |
@@ -217,17 +219,17 @@ Upgrading from 2026.7.0rc2 or earlier: the command on those nodes is still `odio
 | **Architecture** | User session, PulseAudio/PipeWire, Golang | System session, ALSA, Node.js |
 | **System philosophy** | Linux-native modular stack | Appliance-style distribution |
 | **Debian base** | Trixie (stable) | Bookworm (oldstable) |
-| **Installation** | Image flash (Pi) or `curl \| bash` (any Debian/Ubuntu) | Image flash |
+| **Installation** | Image flash (Pi) or `curl \| bash` (Debian 13, Ubuntu 26.04) | Image flash |
 | **Upgrade** | One click from the settings page / HA, `odioctl upgrade`, or reflash | OTA updates / Reflash between major versions |
 
 ## Related projects
 
 - [go-odio-api](https://github.com/b0bbywan/go-odio-api) — REST API and embedded UI
 - [odioctl](https://github.com/b0bbywan/odioctl) — Settings page and CLI for upgrades, components, DAC and streaming sign-ins
-- [odio-framebuffer-ui](https://github.com/b0bbywan/odio-framebuffer-ui) — `odio-kiosk`, QtWebEngine 6 (Chromium 122) kiosk showing the web dashboard on a screen attached to the node
+- [odio-framebuffer-ui](https://github.com/b0bbywan/odio-framebuffer-ui) — `odio-kiosk`, QtWebEngine 6 kiosk showing the web dashboard on a screen attached to the node
 - [odio-ha](https://github.com/b0bbywan/odio-ha) — Full Home Assistant integration: odios nodes appear as native HA media players and can be mapped to official integrations to inherit their full capabilities
 - [odio-pwa](https://github.com/b0bbywan/odio-pwa) — Progressive Web App to control multiple odios nodes ([live](https://odio-pwa.vercel.app/))
-- [go-mpd-discplayer](https://github.com/b0bbywan/go-mpd-discplayer) — CD/USB player daemon
+- [go-mpd-discplayer](https://github.com/b0bbywan/go-mpd-discplayer) — CD/USB and web radio player daemon with a web UI
 - [mpd2mpris](https://github.com/b0bbywan/mpd2mpris) — MPRIS bridge for MPD with CUE and remote cover art support
 - [Snapclientmpris](https://github.com/b0bbywan/snapclientmpris) — MPRIS bridge for snapclient
 
